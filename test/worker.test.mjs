@@ -789,6 +789,53 @@ test('管理接口鉴权与来源校验分支', async (t) => {
 	assert.equal(响应.status, 403);
 });
 
+test('/sub 的 UA/参数组合矩阵', async (t) => {
+	const 环境 = await 创建测试环境({
+		外部响应: (request) => {
+			const url = new URL(request.url);
+			if (url.hostname === 'converter.example') {
+				if (url.searchParams.get('target') === 'singbox') return new Response('{}', { headers: { 'content-type': 'application/json' } });
+				return new Response('proxies: []\nmode: rule\n', { headers: { 'content-type': 'text/yaml' } });
+			}
+			return 默认外部响应(request);
+		},
+	});
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	const { token, 配置 } = await 准备订阅(环境.mf, 环境.KV, cookie);
+	配置.订阅转换配置.SUBAPI = 'https://converter.example';
+	await 环境.KV.put('config.json', JSON.stringify(配置));
+	const 地址 = `${测试地址}/sub?token=${token}`;
+
+	const 组合 = [
+		{ 名称: 'Mozilla 默认 mixed', 期望: null },
+		{ 名称: 'Clash UA', 头: { 'user-agent': 'ClashX' }, 期望: 'clash' },
+		{ 名称: 'Mihomo UA', 头: { 'user-agent': 'mihomo/1.18' }, 期望: 'clash' },
+		{ 名称: 'Surge UA', 头: { 'user-agent': 'Surge/5' }, 期望: 'surge' },
+		{ 名称: 'Quantumult UA', 头: { 'user-agent': 'Quantumult X' }, 期望: 'quanx' },
+		{ 名称: 'Loon UA', 头: { 'user-agent': 'Loon/3' }, 期望: 'loon' },
+		{ 名称: 'sing-box UA', 头: { 'user-agent': 'sing-box' }, 期望: 'singbox' },
+		{ 名称: 'Clash + Surge UA（Clash 优先）', 头: { 'user-agent': 'Clash Surge' }, 期望: 'clash' },
+		{ 名称: 'Mozilla + sb 参数', 查询: '&sb=1', 期望: 'singbox' },
+		{ 名称: 'Mozilla + surge 参数', 查询: '&surge', 期望: 'surge' },
+		{ 名称: 'Mozilla + target=quanx（target 优先）', 查询: '&target=quanx', 期望: 'quanx' },
+	];
+
+	for (const { 名称, 头 = {}, 查询 = '', 期望 } of 组合) {
+		环境.外部请求.length = 0;
+		const 响应 = await 环境.mf.dispatchFetch(地址 + 查询, { headers: { 'user-agent': 默认UA, ...头 } });
+		assert.equal(响应.status, 200, 名称);
+		await 响应.text();
+		const 转换请求 = 环境.外部请求.find(地址 => 地址.startsWith('https://converter.example/sub?'));
+		if (期望 === null) {
+			assert.equal(转换请求, undefined, 名称);
+		} else {
+			assert.ok(转换请求, `${名称}: 应请求转换后端`);
+			assert.equal(new URL(转换请求).searchParams.get('target'), 期望, 名称);
+		}
+	}
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());
