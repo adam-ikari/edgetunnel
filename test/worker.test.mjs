@@ -635,6 +635,28 @@ test('登录 POST 缺字段与超长字段：按失败处理且计入锁定', as
 	assert.equal((await 登录(环境.mf, { 额外头: { 'cf-connecting-ip': '10.1.0.1' } })).响应.status, 429);
 });
 
+test('/sub 缓存头：no-store 且不返回 ETag/304', async (t) => {
+	const 环境 = await 创建测试环境();
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	const { token, 配置 } = await 准备订阅(环境.mf, 环境.KV, cookie);
+	const 地址 = `${测试地址}/sub?token=${token}`;
+
+	const 响应 = await 环境.mf.dispatchFetch(地址, { headers: { 'user-agent': 默认UA } });
+	assert.equal(响应.status, 200);
+	assert.equal(响应.headers.get('cache-control'), 'no-store');
+	assert.equal(响应.headers.get('etag'), null);
+	assert.equal(响应.headers.get('last-modified'), null);
+	assert.equal(响应.headers.get('profile-update-interval'), String(配置.优选订阅生成.SUBUpdateTime));
+	assert.equal(响应.headers.get('profile-web-page-url'), `${测试地址}/admin`);
+	await 响应.text();
+
+	// 带条件请求头也不会得到 304
+	const 条件响应 = await 环境.mf.dispatchFetch(地址, { headers: { 'user-agent': 默认UA, 'if-none-match': '"anything"' } });
+	assert.equal(条件响应.status, 200);
+	assert.ok((await 条件响应.text()).length > 0);
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());
