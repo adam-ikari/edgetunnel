@@ -21,7 +21,8 @@
 | `87259c8` | 新增 `scripts/push.sh` 推送重试脚本 |
 | `fce8e3c` | push.sh 增加远端 hash 核对（对齐 cluster/push-retry.sh） |
 | `470bb20` | 新增订阅鉴权拒绝测试；wrangler dry-run 通过 |
-| 本次提交 | README 补 wrangler 部署、排查与回滚步骤 |
+| `9d5303e` | README 补 wrangler 部署、排查与回滚步骤 |
+| 本次提交 | 新增回滚演练脚本，记录 `470bb20` 的演练结果 |
 
 ## 安全修复
 
@@ -85,6 +86,14 @@ npm test
 - 启用：`npm run hooks:install`（等价于 `git config core.hooksPath .githooks`）；跳过：`git commit --no-verify`。
 - 任一检查失败则提交被拒绝。
 - 当前仓库的 GitHub Actions 返回 `startup_failure`（最小 workflow 也一样），所以这个钩子是当前唯一有效的自动化门禁；`.github/workflows/ci.yml` 保留，Actions 恢复后执行同样的命令。
+
+### 回滚演练记录
+
+- 2026-12-21：`scripts/rollback-rehearsal.sh 470bb20`（`470bb20d0ac51f50a39ef2240cd8f717a24283fc`）
+  - `npm run check` 通过
+  - `npm test`：20/20
+  - `wrangler deploy --dry-run`：206.86 KiB / gzip 45.80 KiB
+  - 结论：回滚目标可独立通过检查、测试和打包。`wrangler rollback` 需要账号权限，未在本地执行；KV 与 secret 不随代码回滚。
 
 ## 部署注意
 

@@ -133,6 +133,7 @@ node --test test/worker.test.mjs   # 只跑集成测试
 - 控制台：Workers → 选择 Worker → `部署` → 选中上一个版本 → `回滚`。
 - 回滚只切换代码版本，**不会**回滚 KV 里的 `config.json` / `log.json`，也不会回滚 secret；这些需要在后台或 `npx wrangler kv key` 里单独处理。
 - 回滚后再访问一次 `/admin` 和 `/sub` 确认。
+- 本地演练：`scripts/rollback-rehearsal.sh <commit>` 会在临时 worktree 里检出目标版本，复用当前 `node_modules`，跑 `npm run check`、`npm test` 和 `wrangler deploy --dry-run`，不接触真实部署。
 
 </details>
 
