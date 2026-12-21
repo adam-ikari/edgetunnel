@@ -535,6 +535,36 @@ test('KV 数据损坏时降级：非法 JSON 不影响 /sub 与 /admin', async (
 	assert.ok((await 响应.json()).UUID);
 });
 
+test('/sub 生成器抛异常时降级为错误节点', async (t) => {
+	const 环境 = await 创建测试环境({
+		外部响应: (request) => {
+			const url = new URL(request.url);
+			if (url.hostname === 'broken.example') throw new Error('生成器爆炸');
+			if (url.hostname === 'garbage.example') return new Response('这不是 base64', { headers: { 'content-type': 'text/plain' } });
+			return 默认外部响应(request);
+		},
+	});
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	const { token } = await 准备订阅(环境.mf, 环境.KV, cookie);
+	const 请求 = (目标) => 环境.mf.dispatchFetch(`${测试地址}/sub?token=${token}&sub=${encodeURIComponent(目标)}`, { headers: { 'user-agent': 默认UA } });
+	const 异常标记 = encodeURIComponent('优选订阅生成器异常');
+
+	// 生成器 fetch 直接抛错
+	let 响应 = await 请求('https://broken.example');
+	assert.equal(响应.status, 200, '生成器异常不应把订阅打成 500');
+	let 文本 = await 响应.text();
+	assert.ok(文本.includes('127.0.0.1:1234'), '应返回占位错误节点');
+	assert.ok(文本.includes(异常标记), '备注应说明异常');
+
+	// 生成器返回无法解码的内容（atob 抛错）
+	响应 = await 请求('https://garbage.example');
+	assert.equal(响应.status, 200);
+	文本 = await 响应.text();
+	assert.ok(文本.includes('127.0.0.1:1234'));
+	assert.ok(文本.includes(异常标记));
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());
