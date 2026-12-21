@@ -29,7 +29,8 @@
 | `328a703` | 新增测试数量同步校验脚本（`npm run check` 中执行） |
 | `d45a161` | 新增 wrangler 部署配置回归测试 |
 | `8c0250f` | 在 fork-changes 加测试清单总览 |
-| 本次提交 | 新增 `npm run smoke` 请求链路 smoke 并记录耗时 |
+| `f0b77e0` | 新增 `npm run smoke` 请求链路 smoke 并记录耗时 |
+| 本次提交 | README 写入耗时基线，check 中加入 2x 基线软断言 |
 
 ## 安全修复
 
@@ -99,13 +100,15 @@ npm run check   # node --check _worker.js + 测试数量同步校验
 
 口径：单次请求墙钟时间，包含测试进程与 IPC 开销，不是 CF 生产延迟；Miniflare 实例在计时前已启动，冷启动数字不含 workerd 进程启动时间。数值随机器负载波动，只用于同一机器上的回归对比。
 
+`npm run check` 会跑一次 smoke，与 README 的耗时基线比较：超过 2 倍只告警（软断言），`SMOKE_STRICT=1` 时失败。基线读取自 README 的「耗时基线：N ms」，改基线时同步改 README。
+
 ### 本地门禁（pre-commit）
 
 `.githooks/pre-commit` 的内容：
 
 ```bash
 #!/usr/bin/env bash
-# 本地预提交检查：语法检查 + 测试（约 3 秒）。
+# 本地预提交检查：语法检查 + 测试（约 4 秒）。
 # 启用：npm run hooks:install（git config core.hooksPath .githooks）
 # 跳过：git commit --no-verify
 set -euo pipefail

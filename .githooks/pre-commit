@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 本地预提交检查：语法检查 + 测试（约 3 秒）。
+# 本地预提交检查：语法检查 + 测试（约 4 秒）。
 # 启用：npm run hooks:install（git config core.hooksPath .githooks）
 # 跳过：git commit --no-verify
 set -euo pipefail
