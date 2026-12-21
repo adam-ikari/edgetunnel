@@ -173,3 +173,14 @@ npm test
 - 管理会话是无状态签名令牌：登出只清除浏览器 Cookie，已泄露的令牌在过期前仍然有效。
 - 订阅 token 仍是 `MD5MD5(host + userID)`，为兼容已分发的订阅链接未改动。
 - 管理面板前端在外部 Pages 静态站点，只能在数据侧（日志、配置）做 XSS 防护。
+
+## 现状总结
+
+- 分支 `main`，测试 48/48，`npm run check` 通过。
+- 已完成：安全修复 14 项（每项有测试或行为证明）；重复样板去重（静态页响应、JSON 响应、KV 保存分支、锁释放）；Miniflare 测试 48 项（出站请求全部打桩）；本地 pre-commit 门禁（GitHub Actions 当前 `startup_failure`，已文档化）；`scripts/push.sh` 指数退避 + 远端 hash 核对；wrangler 部署/排查/回滚文档与回滚演练脚本；smoke 耗时基线与 2x 软断言。
+- 尚未覆盖（有意保留）：
+  - WS / gRPC / XHTTP 隧道数据面：需要真实 socket 级测试环境，Miniflare 下成本高。
+  - SS 入站解密细节、优选 CIDR 随机 IP 的完整路径。
+  - KV 真正 `get()` 失败：Miniflare 无法注入，只覆盖了数据损坏降级。
+  - 管理面板前端（外部 Pages 站点）与真实 CF 部署。
+- 结论：没有需要立即补的新测试空白，以上作为后续可选项。本小结后挂起。
