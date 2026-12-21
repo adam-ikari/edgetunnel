@@ -14,7 +14,8 @@
 | `34dbb3b` | README 增加 17/17 测试 badge |
 | `1d59955` | 测试入口与兼容日期统一从 `wrangler.toml` 读取，部署文档校对 |
 | `1bbffd8` | 新增 CI workflow（check + test）与本地 pre-commit 钩子 |
-| 本次提交 | README 补充「CI 不可用时的本地门禁」说明 |
+| `351eab0` | README 补充「CI 不可用时的本地门禁」说明 |
+| 本次提交 | 把 pre-commit 钩子内容与启用方式写进本清单 |
 
 ## 安全修复
 
@@ -56,6 +57,27 @@ npm run check   # node --check _worker.js
 - 集成测试加载真实 `_worker.js`，绑定独立 KV；所有出站请求由 `outboundService` 桩接管并记录。
 - Miniflare 的 `compatibilityDate` 从 `wrangler.toml` 读取。
 - 不使用任何真实密钥，测试里是固定的 `ADMIN` / `KEY`。
+
+### 本地门禁（pre-commit）
+
+`.githooks/pre-commit` 的内容：
+
+```bash
+#!/usr/bin/env bash
+# 本地预提交检查：语法检查 + 测试（约 3 秒）。
+# 启用：npm run hooks:install（git config core.hooksPath .githooks）
+# 跳过：git commit --no-verify
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+echo "[pre-commit] node --check _worker.js"
+npm run --silent check
+echo "[pre-commit] npm test"
+npm test
+```
+
+- 启用：`npm run hooks:install`（等价于 `git config core.hooksPath .githooks`）；跳过：`git commit --no-verify`。
+- 任一检查失败则提交被拒绝。
+- 当前仓库的 GitHub Actions 返回 `startup_failure`（最小 workflow 也一样），所以这个钩子是当前唯一有效的自动化门禁；`.github/workflows/ci.yml` 保留，Actions 恢复后执行同样的命令。
 
 ## 部署注意
 
