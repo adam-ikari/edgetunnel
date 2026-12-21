@@ -657,6 +657,45 @@ test('/sub 缓存头：no-store 且不返回 ETag/304', async (t) => {
 	assert.ok((await 条件响应.text()).length > 0);
 });
 
+test('/sub 的 UA 分支与 v2ray base64 格式', async (t) => {
+	const 环境 = await 创建测试环境({
+		外部响应: (request) => {
+			const url = new URL(request.url);
+			if (url.hostname === 'converter.example') {
+				if (url.searchParams.get('target') === 'clash') return new Response('proxies: []\nmode: rule\n', { headers: { 'content-type': 'text/yaml' } });
+				return new Response('{}', { headers: { 'content-type': 'application/json' } });
+			}
+			return 默认外部响应(request);
+		},
+	});
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	const { token, 配置 } = await 准备订阅(环境.mf, 环境.KV, cookie);
+	配置.订阅转换配置.SUBAPI = 'https://converter.example';
+	await 环境.KV.put('config.json', JSON.stringify(配置));
+	const 地址 = `${测试地址}/sub?token=${token}`;
+
+	const 普通 = await 环境.mf.dispatchFetch(地址, { headers: { 'user-agent': 默认UA } });
+	const 普通文本 = await 普通.text();
+
+	// v2rayN 这类非浏览器 UA 自动返回 base64 订阅
+	const v2ray = await 环境.mf.dispatchFetch(地址, { headers: { 'user-agent': 'v2rayN/6.0' } });
+	assert.equal(v2ray.headers.get('content-type'), 'text/plain; charset=utf-8');
+	assert.equal(atob(await v2ray.text()), 普通文本);
+
+	// Clash UA -> 转换后端 target=clash，返回 YAML
+	const clash = await 环境.mf.dispatchFetch(地址, { headers: { 'user-agent': 'ClashX/1.0' } });
+	assert.equal(clash.status, 200);
+	assert.match(clash.headers.get('content-type') || '', /application\/x-yaml/);
+	assert.ok(环境.外部请求.some(地址 => 地址.includes('target=clash')), '应以 target=clash 请求转换后端');
+
+	// Sing-box UA -> 转换后端 target=singbox，返回 JSON
+	const singbox = await 环境.mf.dispatchFetch(地址, { headers: { 'user-agent': 'sing-box 1.9' } });
+	assert.equal(singbox.status, 200);
+	assert.match(singbox.headers.get('content-type') || '', /application\/json/);
+	assert.ok(环境.外部请求.some(地址 => 地址.includes('target=singbox')));
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());

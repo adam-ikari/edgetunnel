@@ -48,7 +48,8 @@
 | `b875b12` | README 补充登录锁定的 per-isolate 限制说明 |
 | `a44d5bc` | 管理会话 Cookie 篡改变体测试 |
 | `c8821db` | 登录 POST 缺字段/超长字段测试 |
-| 本次提交 | `/sub` 缓存头与 ETag 行为测试 |
+| `04bc18a` | `/sub` 缓存头与 ETag 行为测试 |
+| 本次提交 | `/sub` UA 分支与 v2ray base64 格式测试 |
 
 ## 安全修复
 
@@ -88,7 +89,7 @@ npm test        # test/*.test.mjs
 npm run check   # node --check _worker.js + 测试数量同步校验
 ```
 
-- 共 40 项：9 项纯函数单元测试 + 30 项 Miniflare 集成测试 + 1 项部署配置回归测试。
+- 共 41 项：9 项纯函数单元测试 + 31 项 Miniflare 集成测试 + 1 项部署配置回归测试。
 - 集成测试加载真实 `_worker.js`，绑定独立 KV；所有出站请求由 `outboundService` 桩接管并记录。
 - Miniflare 的 `compatibilityDate` 从 `wrangler.toml` 读取。
 - 不使用任何真实密钥，测试里是固定的 `ADMIN` / `KEY`。
@@ -99,7 +100,7 @@ npm run check   # node --check _worker.js + 测试数量同步校验
 | 文件 | 类型 | 覆盖内容 |
 | :--- | :--- | :--- |
 | `test/unit.test.mjs` | 纯函数单元测试 | 恒定时间比较、认证令牌生成/验证、Cookie 读取、外链/私有主机/目标地址/反代地址校验、HTML 转义、日志 URL 脱敏 |
-| `test/worker.test.mjs` | Miniflare 集成测试 | 管理页鉴权与 Cookie、Cookie 篡改变体、登录失败锁定、登录 POST 缺字段/超长字段、管理页 CSRF、会话过期、`/admin/init` 初始化与幂等、管理路径穿越/超长 key、`/sub` 订阅与鉴权拒绝、`/sub` 输出快照、缓存头/ETag、HEAD/Range 行为、并发订阅隔离、单请求超时与 `SUB_TIMEOUT` 边界、KV 数据损坏降级、生成器异常降级、优选生成器 SSRF、`/admin/getADDAPI` SSRF、1101 页 XSS、管理配置保存、订阅转换错误、快速订阅、订阅边界输入、超大请求头、noADMIN/noKV 降级、KV 日志脱敏 |
+| `test/worker.test.mjs` | Miniflare 集成测试 | 管理页鉴权与 Cookie、Cookie 篡改变体、登录失败锁定、登录 POST 缺字段/超长字段、管理页 CSRF、会话过期、`/admin/init` 初始化与幂等、管理路径穿越/超长 key、`/sub` 订阅与鉴权拒绝、`/sub` 输出快照、UA 分支与 v2ray base64、缓存头/ETag、HEAD/Range 行为、并发订阅隔离、单请求超时与 `SUB_TIMEOUT` 边界、KV 数据损坏降级、生成器异常降级、优选生成器 SSRF、`/admin/getADDAPI` SSRF、1101 页 XSS、管理配置保存、订阅转换错误、快速订阅、订阅边界输入、超大请求头、noADMIN/noKV 降级、KV 日志脱敏 |
 | `test/config.test.mjs` | 部署配置回归 | `wrangler.toml` 的入口文件、兼容日期、KV 绑定名 |
 
 用例总数见上文「共 N 项」，由 `npm run check` 校验（`scripts/check-test-count.mjs`）。
