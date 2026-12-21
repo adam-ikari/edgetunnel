@@ -1,0 +1,67 @@
+# edgetunnel fork 改动清单
+
+- 上游基线：cmliu/edgetunnel `main` @ `7238831`（`_worker.js` 约 3520 行）
+- 本仓库：adam-ikari/edgetunnel
+- 部署方式不变：仍是单个 `_worker.js`，不依赖本地文件
+
+## 提交记录
+
+| hash | 内容 |
+| :--- | :--- |
+| `2adaceb` | 安全加固、重复样板去重、首次加入 Miniflare 测试 |
+| `2790355` | Miniflare 配置对齐 `wrangler.toml`，README 补本地测试步骤 |
+| 本次提交 | 管理接口响应去重、锁释放去重、新增本清单 |
+
+## 安全修复
+
+| # | 问题 | 修复 | 验证 |
+| :-- | :--- | :--- | :--- |
+| 1 | 管理密码用 `===` 比较，可被前缀时序区分 | `恒定时间比较`：两边先 SHA-256，再逐字节异或 | `unit` 恒定时间比较；`worker` 密码正确/错误 |
+| 2 | `auth` Cookie 是静态 MD5，永不过期、不绑定会话 | HMAC-SHA256 的 `v2.<过期时间>.<签名>`，绑定 UA、24h 过期 | `unit` 篡改/过期/换 UA；`worker` 同上 |
+| 3 | Cookie 缺少 `Secure` / `SameSite` | 加 `HttpOnly; Secure; SameSite=Lax` | `worker` 断言 Set-Cookie |
+| 4 | `/sub` token、`/version` UUID 普通比较 | 同样走恒定时间比较 | `worker` 正确/错误 token |
+| 5 | 1101 伪装页把 Host 和 `X-Real-IP` 直接拼进 HTML | `HTML转义` 后再插值 | `worker` `<img onerror>` 载荷 |
+| 6 | KV 日志存原始 URL、UA、IP，管理面板渲染 | 写入前 HTML 转义、截断；URL 中 token/代理口令脱敏 | `unit` 脱敏；`worker` 日志内容 |
+| 7 | `sub=` / 优选订阅生成器可请求任意地址（SSRF） | `校验外链URL`：只允许公网 `http(s)` | `unit` 私网/元数据/file；`worker` 断言未发出请求 |
+| 8 | `/admin/getADDAPI` 可请求任意 URL | 同上，非法地址返回 400 | `worker` 内网/元数据/file 被拒 |
+| 9 | CF UsageAPI、伪装页地址可指向内网 | 同上，非法则回退默认 | `unit` 校验函数 |
+| 10 | `proxyip` 等反代地址可含换行、URL、口令 | `校验反代地址`：只接受 `host[:port]` | `unit` 注入字符串被拒 |
+| 11 | 隧道目标主机名直接进入 HTTP CONNECT，可 CRLF 注入 | `校验目标地址` 校验主机/端口，SOCKS5 限制主机长度 | `unit` CRLF、端口 0/70000 |
+| 12 | `/sub` 转换失败回显后端异常详情 | 只返回通用错误，详情写 `console.error` | `worker` 不泄露后端文本与 token |
+
+## 质量与去重
+
+- `noADMIN` / `noKV` 两段重复的静态页 fetch：合并为 `静态页面响应`。
+- 管理接口的 JSON 响应样板：统一为 `JSON响应` / `错误响应`（`new Response(JSON.stringify(...))` 从 26 处减到 1 处）。
+- 四个 KV 保存分支：统一为 `保存KV配置`（校验、写入、日志、成功/失败响应）。
+- `try { x.releaseLock() } catch {}`：统一为 `静默释放`（16 处）。
+- `request.cf` 访问加空值保护，便于本地测试与非 CF 运行时。
+- `node --check _worker.js` 通过。
+
+## 测试
+
+要求 Node.js >= 22.15（开发使用 Node 24）：
+
+```bash
+npm install
+npm test        # test/unit.test.mjs + test/worker.test.mjs
+npm run check   # node --check _worker.js
+```
+
+- 共 17 项：9 项纯函数单元测试 + 8 项 Miniflare 集成测试。
+- 集成测试加载真实 `_worker.js`，绑定独立 KV；所有出站请求由 `outboundService` 桩接管并记录。
+- Miniflare 的 `compatibilityDate` 从 `wrangler.toml` 读取。
+- 不使用任何真实密钥，测试里是固定的 `ADMIN` / `KEY`。
+
+## 部署注意
+
+- 单文件部署（Workers 控制台粘贴、Pages 上传）保持不变。
+- 升级后旧版 `auth` Cookie 失效，需要重新登录一次。
+- 新 Cookie 带 `Secure`，只在 HTTPS（或 localhost）下由浏览器回传。
+- `BEST_SUB=true` 时优选订阅生成器仍靠 User-Agent 识别调用方，这是上游的互操作协议。
+
+## 已知限制
+
+- 私网判断基于字面地址，未做 DNS 解析后的二次校验（Workers 没有同步 DNS API）。
+- 订阅 token 仍是 `MD5MD5(host + userID)`，为兼容已分发的订阅链接未改动。
+- 管理面板前端在外部 Pages 静态站点，只能在数据侧（日志、配置）做 XSS 防护。

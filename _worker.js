@@ -31,7 +31,7 @@ export default {
 		const 访问IP = request.headers.get('X-Real-IP') || request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || request.headers.get('True-Client-IP') || request.headers.get('Fly-Client-IP') || request.headers.get('X-Appengine-Remote-Addr') || request.headers.get('X-Forwarded-For') || request.headers.get('X-Real-IP') || request.headers.get('X-Cluster-Client-IP') || request.cf?.clientTcpRtt || '未知IP';
 		if (env.GO2SOCKS5) SOCKS5白名单 = await 整理成数组(env.GO2SOCKS5);
 		if (访问路径 === 'version' && await 恒定时间比较(url.searchParams.get('uuid') || '', userID)) {// 版本信息接口
-			return new Response(JSON.stringify({ Version: Number(String(Version).replace(/\D+/g, '')) }), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
+			return JSON响应({ Version: Number(String(Version).replace(/\D+/g, '')) });
 		} else if (管理员密码 && upgradeHeader === 'websocket') {// WebSocket代理
 			await 反代参数获取(url);
 			log(`[WebSocket] 命中请求: ${url.pathname}${url.search}`);
@@ -64,7 +64,7 @@ export default {
 						const 输入密码 = params.get('password');
 						if (管理员密码 && await 恒定时间比较(输入密码 || '', 管理员密码)) {
 							// 密码正确，设置cookie并返回成功标记
-							const 响应 = new Response(JSON.stringify({ success: true }), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
+							const 响应 = JSON响应({ success: true });
 							响应.headers.set('Set-Cookie', `auth=${await 生成认证令牌(UA, 加密秘钥, 管理员密码)}; Path=/; Max-Age=86400; HttpOnly; Secure; SameSite=Lax`);
 							return 响应;
 						}
@@ -80,10 +80,9 @@ export default {
 					} else if (区分大小写访问路径 === 'admin/getCloudflareUsage') {// 查询请求量
 						try {
 							const Usage_JSON = await getCloudflareUsage(url.searchParams.get('Email'), url.searchParams.get('GlobalAPIKey'), url.searchParams.get('AccountID'), url.searchParams.get('APIToken'));
-							return new Response(JSON.stringify(Usage_JSON, null, 2), { status: 200, headers: { 'Content-Type': 'application/json' } });
+							return JSON响应(Usage_JSON);
 						} catch (err) {
-							const errorResponse = { msg: '查询请求量失败，失败原因：' + err.message, error: err.message };
-							return new Response(JSON.stringify(errorResponse, null, 2), { status: 500, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
+							return 错误响应('查询请求量失败，失败原因', err);
 						}
 					} else if (区分大小写访问路径 === 'admin/getADDAPI') {// 验证优选API
 						if (url.searchParams.get('url')) {
@@ -93,13 +92,12 @@ export default {
 								const 请求优选API内容 = await 请求优选API([待验证优选URL], url.searchParams.get('port') || '443');
 								let 优选API的IP = 请求优选API内容[0].length > 0 ? 请求优选API内容[0] : 请求优选API内容[1];
 								优选API的IP = 优选API的IP.map(item => item.replace(/#(.+)$/, (_, remark) => '#' + decodeURIComponent(remark)));
-								return new Response(JSON.stringify({ success: true, data: 优选API的IP }, null, 2), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
+								return JSON响应({ success: true, data: 优选API的IP });
 							} catch (err) {
-								const errorResponse = { msg: '验证优选API失败，失败原因：' + err.message, error: err.message };
-								return new Response(JSON.stringify(errorResponse, null, 2), { status: 500, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
+								return 错误响应('验证优选API失败，失败原因', err);
 							}
 						}
-						return new Response(JSON.stringify({ success: false, data: [] }, null, 2), { status: 403, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
+						return JSON响应({ success: false, data: [] }, 403);
 					} else if (访问路径 === 'admin/check') {// SOCKS5代理检查
 						let 检测代理响应;
 						if (url.searchParams.has('socks5')) {
@@ -109,9 +107,9 @@ export default {
 						} else if (url.searchParams.has('https')) {
 							检测代理响应 = await SOCKS5可用性验证('https', url.searchParams.get('https'));
 						} else {
-							return new Response(JSON.stringify({ error: '缺少代理参数' }), { status: 400, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
+							return JSON响应({ error: '缺少代理参数' }, 400);
 						}
-						return new Response(JSON.stringify(检测代理响应, null, 2), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
+						return JSON响应(检测代理响应);
 					}
 
 					config_JSON = await 读取config_JSON(env, host, userID, UA);
@@ -121,28 +119,21 @@ export default {
 							config_JSON = await 读取config_JSON(env, host, userID, UA, true);
 							ctx.waitUntil(请求日志记录(env, request, 访问IP, 'Init_Config', config_JSON));
 							config_JSON.init = '配置已重置为默认值';
-							return new Response(JSON.stringify(config_JSON, null, 2), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
+							return JSON响应(config_JSON);
 						} catch (err) {
-							const errorResponse = { msg: '配置重置失败，失败原因：' + err.message, error: err.message };
-							return new Response(JSON.stringify(errorResponse, null, 2), { status: 500, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
+							return 错误响应('配置重置失败，失败原因', err);
 						}
 					} else if (request.method === 'POST') {// 处理 KV 操作（POST 请求）
 						if (访问路径 === 'admin/config.json') { // 保存config.json配置
-							try {
+							return await 保存KV配置(env, ctx, request, 访问IP, config_JSON, 'config.json', 'Save_Config', '保存配置失败', '配置已保存', async () => {
 								const newConfig = await request.json();
 								// 验证配置完整性
-								if (!newConfig.UUID || !newConfig.HOST) return new Response(JSON.stringify({ error: '配置不完整' }), { status: 400, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
-
+								if (!newConfig.UUID || !newConfig.HOST) return JSON响应({ error: '配置不完整' }, 400);
 								// 保存到 KV
-								await env.KV.put('config.json', JSON.stringify(newConfig, null, 2));
-								ctx.waitUntil(请求日志记录(env, request, 访问IP, 'Save_Config', config_JSON));
-								return new Response(JSON.stringify({ success: true, message: '配置已保存' }), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
-							} catch (error) {
-								console.error('保存配置失败:', error);
-								return new Response(JSON.stringify({ error: '保存配置失败: ' + error.message }), { status: 500, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
-							}
+								return JSON.stringify(newConfig, null, 2);
+							});
 						} else if (访问路径 === 'admin/cf.json') { // 保存cf.json配置
-							try {
+							return await 保存KV配置(env, ctx, request, 访问IP, config_JSON, 'cf.json', 'Save_Config', '保存配置失败', '配置已保存', async () => {
 								const newConfig = await request.json();
 								const CF_JSON = { Email: null, GlobalAPIKey: null, AccountID: null, APIToken: null, UsageAPI: null };
 								if (!newConfig.init || newConfig.init !== true) {
@@ -155,53 +146,30 @@ export default {
 									} else if (newConfig.UsageAPI) {
 										CF_JSON.UsageAPI = newConfig.UsageAPI;
 									} else {
-										return new Response(JSON.stringify({ error: '配置不完整' }), { status: 400, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
+										return JSON响应({ error: '配置不完整' }, 400);
 									}
 								}
-
 								// 保存到 KV
-								await env.KV.put('cf.json', JSON.stringify(CF_JSON, null, 2));
-								ctx.waitUntil(请求日志记录(env, request, 访问IP, 'Save_Config', config_JSON));
-								return new Response(JSON.stringify({ success: true, message: '配置已保存' }), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
-							} catch (error) {
-								console.error('保存配置失败:', error);
-								return new Response(JSON.stringify({ error: '保存配置失败: ' + error.message }), { status: 500, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
-							}
+								return JSON.stringify(CF_JSON, null, 2);
+							});
 						} else if (访问路径 === 'admin/tg.json') { // 保存tg.json配置
-							try {
+							return await 保存KV配置(env, ctx, request, 访问IP, config_JSON, 'tg.json', 'Save_Config', '保存配置失败', '配置已保存', async () => {
 								const newConfig = await request.json();
-								if (newConfig.init && newConfig.init === true) {
-									const TG_JSON = { BotToken: null, ChatID: null };
-									await env.KV.put('tg.json', JSON.stringify(TG_JSON, null, 2));
-								} else {
-									if (!newConfig.BotToken || !newConfig.ChatID) return new Response(JSON.stringify({ error: '配置不完整' }), { status: 400, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
-									await env.KV.put('tg.json', JSON.stringify(newConfig, null, 2));
-								}
-								ctx.waitUntil(请求日志记录(env, request, 访问IP, 'Save_Config', config_JSON));
-								return new Response(JSON.stringify({ success: true, message: '配置已保存' }), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
-							} catch (error) {
-								console.error('保存配置失败:', error);
-								return new Response(JSON.stringify({ error: '保存配置失败: ' + error.message }), { status: 500, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
-							}
+								if (newConfig.init && newConfig.init === true) return JSON.stringify({ BotToken: null, ChatID: null }, null, 2);
+								if (!newConfig.BotToken || !newConfig.ChatID) return JSON响应({ error: '配置不完整' }, 400);
+								return JSON.stringify(newConfig, null, 2);
+							});
 						} else if (区分大小写访问路径 === 'admin/ADD.txt') { // 保存自定义优选IP
-							try {
-								const customIPs = await request.text();
-								await env.KV.put('ADD.txt', customIPs);// 保存到 KV
-								ctx.waitUntil(请求日志记录(env, request, 访问IP, 'Save_Custom_IPs', config_JSON));
-								return new Response(JSON.stringify({ success: true, message: '自定义IP已保存' }), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
-							} catch (error) {
-								console.error('保存自定义IP失败:', error);
-								return new Response(JSON.stringify({ error: '保存自定义IP失败: ' + error.message }), { status: 500, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
-							}
-						} else return new Response(JSON.stringify({ error: '不支持的POST请求路径' }), { status: 404, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
+							return await 保存KV配置(env, ctx, request, 访问IP, config_JSON, 'ADD.txt', 'Save_Custom_IPs', '保存自定义IP失败', '自定义IP已保存', async () => await request.text());
+						} else return JSON响应({ error: '不支持的POST请求路径' }, 404);
 					} else if (访问路径 === 'admin/config.json') {// 处理 admin/config.json 请求，返回JSON
-						return new Response(JSON.stringify(config_JSON, null, 2), { status: 200, headers: { 'Content-Type': 'application/json' } });
+						return JSON响应(config_JSON);
 					} else if (区分大小写访问路径 === 'admin/ADD.txt') {// 处理 admin/ADD.txt 请求，返回本地优选IP
 						let 本地优选IP = await env.KV.get('ADD.txt') || 'null';
 						if (本地优选IP == 'null') 本地优选IP = (await 生成随机IP(request, config_JSON.优选订阅生成.本地IP库.随机数量, config_JSON.优选订阅生成.本地IP库.指定端口, (config_JSON.协议类型 === 'ss' ? config_JSON.SS.TLS : true)))[1];
 						return new Response(本地优选IP, { status: 200, headers: { 'Content-Type': 'text/plain;charset=utf-8', 'asn': request.cf?.asn ? String(request.cf.asn) : '' } });
 					} else if (访问路径 === 'admin/cf.json') {// CF配置文件
-						return new Response(JSON.stringify(request.cf || {}, null, 2), { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
+						return JSON响应(request.cf || {});
 					}
 
 					ctx.waitUntil(请求日志记录(env, request, 访问IP, 'Admin_Login', config_JSON));
@@ -405,15 +373,15 @@ async function 处理XHTTP请求(request, yourUUID) {
 	const reader = request.body.getReader();
 	const 首包 = await 读取XHTTP首包(reader, yourUUID);
 	if (!首包) {
-		try { reader.releaseLock() } catch (e) { }
+		静默释放(reader)
 		return new Response('Invalid request', { status: 400 });
 	}
 	if (isSpeedTestSite(首包.hostname)) {
-		try { reader.releaseLock() } catch (e) { }
+		静默释放(reader)
 		return new Response('Forbidden', { status: 403 });
 	}
 	if (首包.isUDP && 首包.port !== 53) {
-		try { reader.releaseLock() } catch (e) { }
+		静默释放(reader)
 		return new Response('UDP is not supported', { status: 400 });
 	}
 
@@ -428,7 +396,7 @@ async function 处理XHTTP请求(request, yourUUID) {
 
 	const 释放远端写入器 = () => {
 		if (远端写入器) {
-			try { 远端写入器.releaseLock() } catch (e) { }
+			静默释放(远端写入器)
 			远端写入器 = null;
 		}
 		当前写入Socket = null;
@@ -524,13 +492,13 @@ async function 处理XHTTP请求(request, yourUUID) {
 				closeSocketQuietly(xhttpBridge);
 			} finally {
 				释放远端写入器();
-				try { reader.releaseLock() } catch (e) { }
+				静默释放(reader)
 			}
 		},
 		cancel() {
 			释放远端写入器();
 			try { remoteConnWrapper.socket?.close() } catch (e) { }
-			try { reader.releaseLock() } catch (e) { }
+			静默释放(reader)
 		}
 	}), { status: 200, headers: responseHeaders });
 }
@@ -791,18 +759,18 @@ async function 处理gRPC请求(request, yourUUID) {
 				grpcBridge.readyState = WebSocket.CLOSED;
 				if (刷新定时器) clearTimeout(刷新定时器);
 				if (远端写入器) {
-					try { 远端写入器.releaseLock() } catch (e) { }
+					静默释放(远端写入器)
 					远端写入器 = null;
 				}
 				当前写入Socket = null;
-				try { reader.releaseLock() } catch (e) { }
+				静默释放(reader)
 				try { remoteConnWrapper.socket?.close() } catch (e) { }
 				try { controller.close() } catch (e) { }
 			};
 
 			const 释放远端写入器 = () => {
 				if (远端写入器) {
-					try { 远端写入器.releaseLock() } catch (e) { }
+					静默释放(远端写入器)
 					远端写入器 = null;
 				}
 				当前写入Socket = null;
@@ -913,7 +881,7 @@ async function 处理gRPC请求(request, yourUUID) {
 		},
 		cancel() {
 			try { remoteConnWrapper.socket?.close() } catch (e) { }
-			try { reader.releaseLock() } catch (e) { }
+			静默释放(reader)
 		}
 	}), { status: 200, headers: grpcHeaders });
 }
@@ -997,7 +965,7 @@ async function 处理WS请求(request, yourUUID, url) {
 
 	const 释放远端写入器 = () => {
 		if (远端写入器) {
-			try { 远端写入器.releaseLock() } catch (e) { }
+			静默释放(远端写入器)
 			远端写入器 = null;
 		}
 		当前写入Socket = null;
@@ -1659,6 +1627,10 @@ function closeSocketQuietly(socket) {
 	} catch (error) { }
 }
 
+function 静默释放(锁) {
+	try { 锁?.releaseLock?.() } catch (e) { }
+}
+
 function formatIdentifier(arr, offset = 0) {
 	const hex = [...arr.slice(offset, offset + 16)].map(b => b.toString(16).padStart(2, '0')).join('');
 	return `${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}`;
@@ -1749,7 +1721,7 @@ async function connectStreams(remoteSocket, webSocket, headerData, retryFunc) {
 			if (flush定时器) { clearTimeout(flush定时器); flush定时器 = null }
 		}
 	} catch (err) { closeSocketQuietly(webSocket) }
-	finally { try { reader.cancel() } catch (e) { } try { reader.releaseLock() } catch (e) { } }
+	finally { try { reader.cancel() } catch (e) { } 静默释放(reader) }
 	if (!hasData && retryFunc) await retryFunc();
 }
 
@@ -1806,8 +1778,8 @@ async function socks5Connect(targetHost, targetPort, initialData) {
 		writer.releaseLock(); reader.releaseLock();
 		return socket;
 	} catch (error) {
-		try { writer.releaseLock() } catch (e) { }
-		try { reader.releaseLock() } catch (e) { }
+		静默释放(writer)
+		静默释放(reader)
 		try { socket.close() } catch (e) { }
 		throw error;
 	}
@@ -1864,8 +1836,8 @@ async function httpConnect(targetHost, targetPort, initialData, HTTPS代理 = fa
 
 		return socket;
 	} catch (error) {
-		try { writer.releaseLock() } catch (e) { }
-		try { reader.releaseLock() } catch (e) { }
+		静默释放(writer)
+		静默释放(reader)
 		try { socket.close() } catch (e) { }
 		throw error;
 	}
@@ -2447,6 +2419,24 @@ async function 静态页面响应(路径) {
 
 function JSON响应(数据, 状态 = 200, 额外头 = {}) {
 	return new Response(JSON.stringify(数据, null, 2), { status: 状态, headers: { 'Content-Type': 'application/json;charset=utf-8', ...额外头 } });
+}
+
+function 错误响应(前缀, error, 状态 = 500) {
+	const 详情 = error?.message || String(error ?? '未知错误');
+	return JSON响应({ msg: `${前缀}：${详情}`, error: 详情 }, 状态);
+}
+
+async function 保存KV配置(env, ctx, request, 访问IP, config_JSON, 键名, 日志类型, 失败前缀, 成功消息, 生成内容) {
+	try {
+		const 内容 = await 生成内容();
+		if (内容 instanceof Response) return 内容;
+		await env.KV.put(键名, 内容);
+		ctx.waitUntil(请求日志记录(env, request, 访问IP, 日志类型, config_JSON));
+		return JSON响应({ success: true, message: 成功消息 });
+	} catch (error) {
+		console.error(`${失败前缀}:`, error);
+		return JSON响应({ error: `${失败前缀}: ${error.message}` }, 500);
+	}
 }
 
 const 敏感查询参数 = ['token', 'password', 'passwd', 'pswd', 'key', 'secret', 'uuid', 'socks5', 'http', 'https', 'proxyip'];

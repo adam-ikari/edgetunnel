@@ -28,7 +28,7 @@
 
 ## 🔒 本 fork 的改动
 
-本仓库 fork 自 [cmliu/edgetunnel](https://github.com/cmliu/edgetunnel)，在上游基础上做了安全加固与可测试性改造。部署方式不变：仍然是单个 `_worker.js`，不需要本地依赖。
+本仓库 fork 自 [cmliu/edgetunnel](https://github.com/cmliu/edgetunnel)，在上游基础上做了安全加固与可测试性改造。部署方式不变：仍然是单个 `_worker.js`，不需要本地依赖。完整清单见 [docs/fork-changes.md](./docs/fork-changes.md)。
 
 ### 安全修复
 

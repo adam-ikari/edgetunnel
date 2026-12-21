@@ -119,6 +119,30 @@ test('1101 伪装页对 Host 与客户端 IP 做 HTML 转义', async (t) => {
 	assert.ok(文本.includes('&lt;img src=x onerror=alert(1)&gt;'));
 });
 
+test('管理配置保存：不完整拒绝、完整写入 KV、ADD.txt 保存', async (t) => {
+	const 环境 = await 创建测试环境();
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	const 头 = { cookie, 'user-agent': 默认UA, 'content-type': 'application/json' };
+	const 配置 = await 读取管理员配置(环境.mf, cookie);
+
+	let 响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin/config.json`, { method: 'POST', headers: 头, body: JSON.stringify({ UUID: 配置.UUID }) });
+	assert.equal(响应.status, 400);
+	assert.match((await 响应.json()).error, /配置不完整/);
+
+	响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin/config.json`, { method: 'POST', headers: 头, body: JSON.stringify({ ...配置, PATH: '/new-path' }) });
+	assert.equal(响应.status, 200);
+	assert.equal((await 响应.json()).success, true);
+	assert.equal(JSON.parse(await 环境.KV.get('config.json')).PATH, '/new-path');
+
+	响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin/ADD.txt`, { method: 'POST', headers: { cookie, 'user-agent': 默认UA }, body: '1.1.1.1:443#x' });
+	assert.equal(响应.status, 200);
+	assert.equal(await 环境.KV.get('ADD.txt'), '1.1.1.1:443#x');
+
+	响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin/nope`, { method: 'POST', headers: 头, body: '{}' });
+	assert.equal(响应.status, 404);
+});
+
 test('订阅转换失败不泄露后端错误详情', async (t) => {
 	const 环境 = await 创建测试环境({
 		外部响应: (request) => {
