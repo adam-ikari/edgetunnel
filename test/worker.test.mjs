@@ -427,6 +427,32 @@ test('管理路径边界：编码穿越与超长 key 不会越界', async (t) =>
 	assert.equal(响应.headers.get('location'), '/login');
 });
 
+test('并发订阅请求互不串数据', async (t) => {
+	const 环境 = await 创建测试环境({
+		外部响应: (request) => {
+			const url = new URL(request.url);
+			if (url.hostname === 'generator-a.example') return new Response(btoa('vless://00000000-0000-4000-8000-000000000000@1.1.1.1:443?security=tls&host=example.com#A'), { headers: { 'content-type': 'text/plain' } });
+			if (url.hostname === 'generator-b.example') return new Response(btoa('vless://00000000-0000-4000-8000-000000000000@2.2.2.2:443?security=tls&host=example.com#B'), { headers: { 'content-type': 'text/plain' } });
+			return 默认外部响应(request);
+		},
+	});
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	const { token } = await 准备订阅(环境.mf, 环境.KV, cookie);
+
+	const 请求 = (目标) => 环境.mf.dispatchFetch(`${测试地址}/sub?token=${token}&sub=${encodeURIComponent(目标)}`, { headers: { 'user-agent': 默认UA } });
+
+	// 多轮并发，增加请求交错的机会
+	for (let 轮次 = 0; 轮次 < 5; 轮次++) {
+		const [A, B] = await Promise.all([请求('https://generator-a.example'), 请求('https://generator-b.example')]);
+		const [文本A, 文本B] = [await A.text(), await B.text()];
+		assert.ok(文本A.includes('1.1.1.1:443'), `第 ${轮次} 轮 A 应包含自己的节点`);
+		assert.ok(!文本A.includes('2.2.2.2'), `第 ${轮次} 轮 A 不应串到 B 的节点`);
+		assert.ok(文本B.includes('2.2.2.2:443'), `第 ${轮次} 轮 B 应包含自己的节点`);
+		assert.ok(!文本B.includes('1.1.1.1'), `第 ${轮次} 轮 B 不应串到 A 的节点`);
+	}
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());
