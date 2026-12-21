@@ -31,7 +31,8 @@
 | `8c0250f` | 在 fork-changes 加测试清单总览 |
 | `f0b77e0` | 新增 `npm run smoke` 请求链路 smoke 并记录耗时 |
 | `ce64da5` | README 写入耗时基线，check 中加入 2x 基线软断言 |
-| 本次提交 | 管理页 CSRF 防护（Origin / Sec-Fetch-Site）与测试 |
+| `590e6f8` | 管理页 CSRF 防护（Origin / Sec-Fetch-Site）与测试 |
+| 本次提交 | 会话过期专项测试（过期拒绝、有效可访问、Max-Age） |
 
 ## 安全修复
 
@@ -70,7 +71,7 @@ npm test        # test/*.test.mjs
 npm run check   # node --check _worker.js + 测试数量同步校验
 ```
 
-- 共 24 项：9 项纯函数单元测试 + 14 项 Miniflare 集成测试 + 1 项部署配置回归测试。
+- 共 25 项：9 项纯函数单元测试 + 15 项 Miniflare 集成测试 + 1 项部署配置回归测试。
 - 集成测试加载真实 `_worker.js`，绑定独立 KV；所有出站请求由 `outboundService` 桩接管并记录。
 - Miniflare 的 `compatibilityDate` 从 `wrangler.toml` 读取。
 - 不使用任何真实密钥，测试里是固定的 `ADMIN` / `KEY`。

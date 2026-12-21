@@ -272,6 +272,26 @@ test('管理页 CSRF：跨站 Origin / Sec-Fetch-Site 被拒绝', async (t) => {
 	assert.equal(响应.status, 403);
 });
 
+test('会话过期：过期令牌拒绝，未过期令牌可访问', async (t) => {
+	const 环境 = await 创建测试环境();
+	t.after(() => 环境.mf.dispose());
+	const 当前 = Math.floor(Date.now() / 1000);
+
+	// 签名正确但已过期 1 秒
+	let 响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin`, { headers: { cookie: `auth=${构造认证令牌({ 过期时间: 当前 - 1 })}`, 'user-agent': 默认UA }, redirect: 'manual' });
+	assert.equal(响应.status, 302);
+	assert.equal(响应.headers.get('location'), '/login');
+
+	// 签名正确且仍有效
+	响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin`, { headers: { cookie: `auth=${构造认证令牌({ 过期时间: 当前 + 60 })}`, 'user-agent': 默认UA }, redirect: 'manual' });
+	assert.equal(响应.status, 200);
+	assert.match(await 响应.text(), /admin-page/);
+
+	// 登录下发的 Cookie 有效期
+	const 登录结果 = await 登录(环境.mf);
+	assert.match(登录结果.setCookie, /Max-Age=86400/);
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());
