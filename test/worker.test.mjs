@@ -235,6 +235,22 @@ test('缺少 ADMIN 或 KV 时返回静态提示页', async (t) => {
 	assert.match(await 响应.text(), /no-kv-page/);
 });
 
+test('KV 缺失但设置了 UUID：伪装页与 /version 正常运行', async (t) => {
+	const UUID = '90cd4a77-141a-43c9-991b-08263cfe9c10';
+	const 环境 = await 创建测试环境({ kv: false, bindings: { UUID } });
+	t.after(() => 环境.mf.dispose());
+
+	for (const 路径 of ['/', '/admin', '/sub?token=whatever']) {
+		const 响应 = await 环境.mf.dispatchFetch(`${测试地址}${路径}`);
+		assert.equal(响应.status, 200, 路径);
+		assert.match(await 响应.text(), /Welcome to nginx/, 路径);
+	}
+
+	const 版本响应 = await 环境.mf.dispatchFetch(`${测试地址}/version?uuid=${UUID}`);
+	assert.equal(版本响应.status, 200);
+	assert.ok((await 版本响应.json()).Version > 0);
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());

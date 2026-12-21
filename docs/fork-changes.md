@@ -24,7 +24,8 @@
 | `9d5303e` | README 补 wrangler 部署、排查与回滚步骤 |
 | `645578b` | 新增回滚演练脚本，记录 `470bb20` 的演练结果 |
 | `fb4675d` | 补充 noADMIN/noKV 静态提示页测试 |
-| 本次提交 | README 补 noADMIN/noKV 降级行为说明 |
+| `d6e0360` | README 补 noADMIN/noKV 降级行为说明 |
+| 本次提交 | 补 KV 缺失但设置 UUID 时的运行时测试 |
 
 ## 安全修复
 
@@ -62,7 +63,7 @@ npm test        # test/unit.test.mjs + test/worker.test.mjs
 npm run check   # node --check _worker.js
 ```
 
-- 共 21 项：9 项纯函数单元测试 + 12 项 Miniflare 集成测试。
+- 共 22 项：9 项纯函数单元测试 + 13 项 Miniflare 集成测试。
 - 集成测试加载真实 `_worker.js`，绑定独立 KV；所有出站请求由 `outboundService` 桩接管并记录。
 - Miniflare 的 `compatibilityDate` 从 `wrangler.toml` 读取。
 - 不使用任何真实密钥，测试里是固定的 `ADMIN` / `KEY`。
