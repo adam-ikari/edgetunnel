@@ -7,7 +7,7 @@
 [![Telegram](https://img.shields.io/badge/Telegram-Group-blue?style=flat-square&logo=telegram)](https://t.me/CMLiussss)
 [![YouTube](https://img.shields.io/badge/YouTube-Channel-red?style=flat-square&logo=youtube)](https://www.youtube.com/watch?v=LeT4jQUh8ok)
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/cmliu/edgetunnel)
-[![tests](https://img.shields.io/badge/tests-26%2F26%20passing-brightgreen?style=flat-square)](./docs/fork-changes.md)
+[![tests](https://img.shields.io/badge/tests-27%2F27%20passing-brightgreen?style=flat-square)](./docs/fork-changes.md)
 ---
 
 ## 📖 项目简介
@@ -61,7 +61,7 @@ node --test test/worker.test.mjs   # 只跑集成测试
 - `wrangler.toml` 与测试的一致性：测试从它读取 `main`（入口文件）和 `compatibility_date`；KV 绑定由 Miniflare 在测试里创建，所以 `[[kv_namespaces]]` 保持注释即可，部署时再填 id。
 - `test/worker.test.mjs`：在 Miniflare（workerd）中加载真实的 `_worker.js`，绑定独立的 KV 命名空间；所有出站请求由 `outboundService` 桩接管并记录，因此可以断言“有没有真的请求内网地址”，也不需要网络。
 - 不需要任何真实密钥：测试使用固定的 `ADMIN` / `KEY`。
-- 共 26 项：9 项纯函数单元测试 + 16 项 Miniflare 集成测试 + 1 项部署配置回归测试（顶部徽章为最近一次运行结果，以 `npm test` 输出为准；`npm run check` 会校验徽章与用例数是否一致）。
+- 共 27 项：9 项纯函数单元测试 + 17 项 Miniflare 集成测试 + 1 项部署配置回归测试（顶部徽章为最近一次运行结果，以 `npm test` 输出为准；`npm run check` 会校验徽章与用例数是否一致）。
 - 耗时基线：101.2ms（合计中位数，2026-12-21 三次运行 115.6 / 87.9 / 101.2ms，详见 `docs/fork-changes.md`）。`npm run check` 会跑一次 smoke，超过 2 倍基线只告警；`SMOKE_STRICT=1` 时失败。
 - CI：`.github/workflows/ci.yml` 在 push / PR 时执行 `npm ci && npm run check && npm test`（Node 24）。
 - 推送重试脚本：`scripts/push.sh [remote] [branch]`（或 `npm run push`）对 TLS 握手失败、连接重置、超时按指数退避重试，默认 10 次、2s 起、上限 60s；推送返回成功后再用 `git ls-remote` 核对远端 hash，不一致继续重试；分支保护、non-fast-forward、认证失败等非网络错误立即退出。

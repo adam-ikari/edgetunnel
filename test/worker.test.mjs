@@ -316,6 +316,18 @@ test('订阅路径超大请求头：不崩溃、日志截断并转义', async (t
 	assert.equal(管理响应.status, 302);
 });
 
+test('/sub 输出快照：固定输入固定输出', async (t) => {
+	const 环境 = await 创建测试环境();
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	const { token } = await 准备订阅(环境.mf, 环境.KV, cookie);
+
+	const 响应 = await 环境.mf.dispatchFetch(`${测试地址}/sub?token=${token}`, { headers: { 'user-agent': 默认UA } });
+	assert.equal(响应.status, 200);
+	// 固定 ADMIN/KEY + KV 中的固定 ADD.txt；改了测试凭据或默认配置时需同步更新这里
+	assert.equal(await 响应.text(), 'vless://14b49e40-4f54-497a-8966-b3bdeae00a8f@104.16.0.1:443?security=tls&type=ws&host=example.com&fp=chrome&sni=example.com&path=%2F&encryption=none#%E6%B5%8B%E8%AF%95%E8%8A%82%E7%82%B9');
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());
