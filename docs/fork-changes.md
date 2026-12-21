@@ -13,7 +13,8 @@
 | `9d85b88` | 管理接口响应去重、锁释放去重、新增本清单 |
 | `34dbb3b` | README 增加 17/17 测试 badge |
 | `1d59955` | 测试入口与兼容日期统一从 `wrangler.toml` 读取，部署文档校对 |
-| 本次提交 | 新增 CI workflow（check + test）与本地 pre-commit 钩子 |
+| `1bbffd8` | 新增 CI workflow（check + test）与本地 pre-commit 钩子 |
+| 本次提交 | README 补充「CI 不可用时的本地门禁」说明 |
 
 ## 安全修复
 
