@@ -352,6 +352,30 @@ test('/admin/init 首次初始化会重置配置并写日志', async (t) => {
 	assert.ok(日志.some(项 => 项.TYPE === 'Init_Config'), '应记录 Init_Config 日志');
 });
 
+test('/admin/init 重复调用幂等', async (t) => {
+	const 环境 = await 创建测试环境();
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	const 头 = { cookie, 'user-agent': 默认UA };
+	const 调用初始化 = async () => {
+		const 响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin/init`, { headers: 头 });
+		assert.equal(响应.status, 200);
+		return 响应.json();
+	};
+	const 忽略易变字段 = ({ TIME, 加载时间, ...其余 }) => 其余;
+
+	const 第一次 = await 调用初始化();
+	const 日志一 = JSON.parse(await 等待(async () => await 环境.KV.get('log.json')));
+	const 第二次 = await 调用初始化();
+	await new Promise(继续 => setTimeout(继续, 150));
+	const 日志二 = JSON.parse(await 环境.KV.get('log.json'));
+
+	assert.deepEqual(忽略易变字段(第二次), 忽略易变字段(第一次), '除时间外配置应完全一致');
+	assert.equal(第二次.PATH, '/');
+	assert.equal(日志一.filter(项 => 项.TYPE === 'Init_Config').length, 1);
+	assert.equal(日志二.filter(项 => 项.TYPE === 'Init_Config').length, 1, '重复 init 的日志应被去重');
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());
