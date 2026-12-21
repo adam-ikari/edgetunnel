@@ -206,6 +206,21 @@ test('订阅路径边界输入：空 sub、非法协议、超长/非 ASCII token
 	}
 });
 
+test('订阅鉴权拒绝：空 token 与 BEST_SUB 关闭时的生成器 UA 伪造', async (t) => {
+	const 环境 = await 创建测试环境();
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	await 准备订阅(环境.mf, 环境.KV, cookie);
+
+	for (const 查询 of ['?token=', '?host=example.com&uuid=00000000-0000-4000-8000-000000000000']) {
+		const 响应 = await 环境.mf.dispatchFetch(`${测试地址}/sub${查询}`, { headers: { 'user-agent': 优选订阅生成器UA } });
+		assert.equal(响应.status, 200, 查询);
+		const 文本 = await 响应.text();
+		assert.ok(!文本.includes('104.16.0.1'), `不应返回订阅内容: ${查询}`);
+		assert.match(文本, /Welcome to nginx/, 查询);
+	}
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());
