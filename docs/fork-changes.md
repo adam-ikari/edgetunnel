@@ -34,7 +34,8 @@
 | `590e6f8` | 管理页 CSRF 防护（Origin / Sec-Fetch-Site）与测试 |
 | `301d86a` | 会话过期专项测试（过期拒绝、有效可访问、Max-Age） |
 | `046c1c5` | 订阅路径超大请求头边界测试 |
-| 本次提交 | `/sub` 输出快照测试（固定输入固定输出） |
+| `48c62e1` | `/sub` 输出快照测试（固定输入固定输出） |
+| 本次提交 | `/admin/init` 首次初始化集成测试 |
 
 ## 安全修复
 
@@ -73,7 +74,7 @@ npm test        # test/*.test.mjs
 npm run check   # node --check _worker.js + 测试数量同步校验
 ```
 
-- 共 27 项：9 项纯函数单元测试 + 17 项 Miniflare 集成测试 + 1 项部署配置回归测试。
+- 共 28 项：9 项纯函数单元测试 + 18 项 Miniflare 集成测试 + 1 项部署配置回归测试。
 - 集成测试加载真实 `_worker.js`，绑定独立 KV；所有出站请求由 `outboundService` 桩接管并记录。
 - Miniflare 的 `compatibilityDate` 从 `wrangler.toml` 读取。
 - 不使用任何真实密钥，测试里是固定的 `ADMIN` / `KEY`。
@@ -84,7 +85,7 @@ npm run check   # node --check _worker.js + 测试数量同步校验
 | 文件 | 类型 | 覆盖内容 |
 | :--- | :--- | :--- |
 | `test/unit.test.mjs` | 纯函数单元测试 | 恒定时间比较、认证令牌生成/验证、Cookie 读取、外链/私有主机/目标地址/反代地址校验、HTML 转义、日志 URL 脱敏 |
-| `test/worker.test.mjs` | Miniflare 集成测试 | 管理页鉴权与 Cookie、管理页 CSRF、会话过期、`/sub` 订阅与鉴权拒绝、`/sub` 输出快照、优选生成器 SSRF、`/admin/getADDAPI` SSRF、1101 页 XSS、管理配置保存、订阅转换错误、快速订阅、订阅边界输入、超大请求头、noADMIN/noKV 降级、KV 日志脱敏 |
+| `test/worker.test.mjs` | Miniflare 集成测试 | 管理页鉴权与 Cookie、管理页 CSRF、会话过期、`/admin/init` 初始化、`/sub` 订阅与鉴权拒绝、`/sub` 输出快照、优选生成器 SSRF、`/admin/getADDAPI` SSRF、1101 页 XSS、管理配置保存、订阅转换错误、快速订阅、订阅边界输入、超大请求头、noADMIN/noKV 降级、KV 日志脱敏 |
 | `test/config.test.mjs` | 部署配置回归 | `wrangler.toml` 的入口文件、兼容日期、KV 绑定名 |
 
 用例总数见上文「共 N 项」，由 `npm run check` 校验（`scripts/check-test-count.mjs`）。

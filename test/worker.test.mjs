@@ -328,6 +328,30 @@ test('/sub 输出快照：固定输入固定输出', async (t) => {
 	assert.equal(await 响应.text(), 'vless://14b49e40-4f54-497a-8966-b3bdeae00a8f@104.16.0.1:443?security=tls&type=ws&host=example.com&fp=chrome&sni=example.com&path=%2F&encryption=none#%E6%B5%8B%E8%AF%95%E8%8A%82%E7%82%B9');
 });
 
+test('/admin/init 首次初始化会重置配置并写日志', async (t) => {
+	const 环境 = await 创建测试环境();
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	const 头 = { cookie, 'user-agent': 默认UA };
+
+	const 原始配置 = await 读取管理员配置(环境.mf, cookie);
+	await 环境.KV.put('config.json', JSON.stringify({ ...原始配置, PATH: '/custom-path' }));
+
+	const 响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin/init`, { headers: 头 });
+	assert.equal(响应.status, 200);
+	const 结果 = await 响应.json();
+	assert.equal(结果.init, '配置已重置为默认值');
+	assert.equal(结果.PATH, '/');
+	assert.equal(结果.HOST, 'example.com');
+	assert.equal(结果.UUID, 原始配置.UUID);
+
+	const 重置后 = JSON.parse(await 环境.KV.get('config.json'));
+	assert.equal(重置后.PATH, '/');
+
+	const 日志 = JSON.parse(await 等待(async () => await 环境.KV.get('log.json')));
+	assert.ok(日志.some(项 => 项.TYPE === 'Init_Config'), '应记录 Init_Config 日志');
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());
