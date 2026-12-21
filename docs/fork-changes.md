@@ -15,7 +15,8 @@
 | `1d59955` | 测试入口与兼容日期统一从 `wrangler.toml` 读取，部署文档校对 |
 | `1bbffd8` | 新增 CI workflow（check + test）与本地 pre-commit 钩子 |
 | `351eab0` | README 补充「CI 不可用时的本地门禁」说明 |
-| 本次提交 | 把 pre-commit 钩子内容与启用方式写进本清单 |
+| `559ead0` | 把 pre-commit 钩子内容与启用方式写进本清单 |
+| 本次提交 | README 说明 Actions 失败对部署的影响，新增快速订阅路径测试 |
 
 ## 安全修复
 
@@ -53,7 +54,7 @@ npm test        # test/unit.test.mjs + test/worker.test.mjs
 npm run check   # node --check _worker.js
 ```
 
-- 共 17 项：9 项纯函数单元测试 + 8 项 Miniflare 集成测试。
+- 共 18 项：9 项纯函数单元测试 + 9 项 Miniflare 集成测试。
 - 集成测试加载真实 `_worker.js`，绑定独立 KV；所有出站请求由 `outboundService` 桩接管并记录。
 - Miniflare 的 `compatibilityDate` 从 `wrangler.toml` 读取。
 - 不使用任何真实密钥，测试里是固定的 `ADMIN` / `KEY`。

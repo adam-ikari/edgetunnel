@@ -7,7 +7,7 @@
 [![Telegram](https://img.shields.io/badge/Telegram-Group-blue?style=flat-square&logo=telegram)](https://t.me/CMLiussss)
 [![YouTube](https://img.shields.io/badge/YouTube-Channel-red?style=flat-square&logo=youtube)](https://www.youtube.com/watch?v=LeT4jQUh8ok)
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/cmliu/edgetunnel)
-[![tests](https://img.shields.io/badge/tests-17%2F17%20passing-brightgreen?style=flat-square)](./docs/fork-changes.md)
+[![tests](https://img.shields.io/badge/tests-18%2F18%20passing-brightgreen?style=flat-square)](./docs/fork-changes.md)
 ---
 
 ## 📖 项目简介
@@ -60,12 +60,13 @@ node --test test/worker.test.mjs   # 只跑集成测试
 - `wrangler.toml` 与测试的一致性：测试从它读取 `main`（入口文件）和 `compatibility_date`；KV 绑定由 Miniflare 在测试里创建，所以 `[[kv_namespaces]]` 保持注释即可，部署时再填 id。
 - `test/worker.test.mjs`：在 Miniflare（workerd）中加载真实的 `_worker.js`，绑定独立的 KV 命名空间；所有出站请求由 `outboundService` 桩接管并记录，因此可以断言“有没有真的请求内网地址”，也不需要网络。
 - 不需要任何真实密钥：测试使用固定的 `ADMIN` / `KEY`。
-- 共 17 项：9 项纯函数单元测试 + 8 项 Miniflare 集成测试（顶部徽章为最近一次运行结果，以 `npm test` 输出为准）。
+- 共 18 项：9 项纯函数单元测试 + 9 项 Miniflare 集成测试（顶部徽章为最近一次运行结果，以 `npm test` 输出为准）。
 - CI：`.github/workflows/ci.yml` 在 push / PR 时执行 `npm ci && npm run check && npm test`（Node 24）。
 - 本地预提交检查：`npm run hooks:install` 后，每次提交前自动跑 `npm run check` + `npm test`（约 3 秒）；`git commit --no-verify` 可跳过。
 - **CI 不可用时的本地门禁**：本仓库的 GitHub Actions 目前返回 `startup_failure`（连最小 workflow 也不会创建 job）。在 Actions 恢复前，以本地门禁为准：`npm run hooks:install` 后正常提交即可，或手动执行 `npm run check && npm test`。CI workflow 保留在仓库里，Actions 恢复后自动生效。
+- **Actions 失败对部署的影响**：不影响 Cloudflare 部署（Workers 控制台粘贴、Pages 上传都不经过 GitHub Actions）。目前受影响的是 push/PR 的自动检查和 `.github/workflows/sync.yml` 的上游每日同步，后者需要手动同步 fork。
 
-测试覆盖：管理页登录与鉴权拒绝、篡改/过期/旧格式 Cookie、`/sub` 订阅与 token 拒绝、优选生成器 SSRF 拦截、`/admin/getADDAPI` SSRF 拦截、1101 页 XSS 转义、KV 日志脱敏与转义。
+测试覆盖：管理页登录与鉴权拒绝、篡改/过期/旧格式 Cookie、`/sub` 订阅与 token 拒绝、快速订阅 `/KEY` 跳转、优选生成器 SSRF 拦截、`/admin/getADDAPI` SSRF 拦截、1101 页 XSS 转义、KV 日志脱敏与转义。
 
 ---
 

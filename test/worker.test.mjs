@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
 	创建测试环境, 登录, 读取管理员配置, 准备订阅, 等待, 构造认证令牌,
-	默认UA, 测试地址, 优选订阅生成器UA, 默认外部响应,
+	默认UA, 测试地址, 优选订阅生成器UA, 默认外部响应, 加密秘钥,
 } from './helpers.mjs';
 
 function 取Cookie(响应) {
@@ -162,6 +162,22 @@ test('订阅转换失败不泄露后端错误详情', async (t) => {
 	const 文本 = await 响应.text();
 	assert.ok(!文本.includes('boom'), '不得回显后端错误详情');
 	assert.ok(!文本.includes(配置.优选订阅生成.TOKEN), '不得回显订阅 token');
+});
+
+test('快速订阅：/KEY 跳转到带 token 的 /sub，错误 KEY 回落伪装页', async (t) => {
+	const 环境 = await 创建测试环境();
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	const { token } = await 准备订阅(环境.mf, 环境.KV, cookie);
+
+	let 响应 = await 环境.mf.dispatchFetch(`${测试地址}/${加密秘钥}`, { redirect: 'manual' });
+	assert.equal(响应.status, 302);
+	const 位置 = new URL(响应.headers.get('location'), 测试地址);
+	assert.equal(位置.pathname, '/sub');
+	assert.equal(位置.searchParams.get('token'), token);
+
+	响应 = await 环境.mf.dispatchFetch(`${测试地址}/wrong-key`, { redirect: 'manual' });
+	assert.match(await 响应.text(), /Welcome to nginx/);
 });
 
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
