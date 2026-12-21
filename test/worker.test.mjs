@@ -453,6 +453,30 @@ test('并发订阅请求互不串数据', async (t) => {
 	}
 });
 
+test('/sub 单请求超时：生成器挂起时按时返回', async (t) => {
+	const 环境 = await 创建测试环境({
+		bindings: { SUB_TIMEOUT: '150' },
+		外部响应: (request) => {
+			const url = new URL(request.url);
+			if (url.hostname === 'slow.example') {
+				return new Promise(继续 => setTimeout(() => 继续(new Response(btoa('vless://00000000-0000-4000-8000-000000000000@9.9.9.9:443?security=tls&host=example.com#slow'), { headers: { 'content-type': 'text/plain' } })), 1000));
+			}
+			return 默认外部响应(request);
+		},
+	});
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	const { token } = await 准备订阅(环境.mf, 环境.KV, cookie);
+
+	const 开始 = Date.now();
+	const 响应 = await 环境.mf.dispatchFetch(`${测试地址}/sub?token=${token}&sub=${encodeURIComponent('https://slow.example')}`, { headers: { 'user-agent': 默认UA } });
+	const 耗时 = Date.now() - 开始;
+	const 文本 = await 响应.text();
+	assert.equal(响应.status, 200);
+	assert.ok(耗时 < 800, `应在超时后尽快返回，实际 ${耗时}ms`);
+	assert.ok(!文本.includes('9.9.9.9'), '挂起的生成器不应返回节点');
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());
