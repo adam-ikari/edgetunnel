@@ -62,6 +62,7 @@ node --test test/worker.test.mjs   # 只跑集成测试
 - 不需要任何真实密钥：测试使用固定的 `ADMIN` / `KEY`。
 - 共 19 项：9 项纯函数单元测试 + 10 项 Miniflare 集成测试（顶部徽章为最近一次运行结果，以 `npm test` 输出为准）。
 - CI：`.github/workflows/ci.yml` 在 push / PR 时执行 `npm ci && npm run check && npm test`（Node 24）。
+- 推送重试脚本：`scripts/push.sh [remote] [branch]`（或 `npm run push`）对 TLS 握手失败、连接重置、超时按指数退避重试，默认 10 次、2s 起、上限 60s；分支保护、non-fast-forward、认证失败等非网络错误立即退出。
 - 本地预提交检查：`npm run hooks:install` 后，每次提交前自动跑 `npm run check` + `npm test`（约 3 秒）；`git commit --no-verify` 可跳过。
 - **CI 不可用时的本地门禁**：本仓库的 GitHub Actions 目前返回 `startup_failure`（连最小 workflow 也不会创建 job）。在 Actions 恢复前，以本地门禁为准：`npm run hooks:install` 后正常提交即可，或手动执行 `npm run check && npm test`。CI workflow 保留在仓库里，Actions 恢复后自动生效。
 - **Actions 失败对部署的影响**：不影响 Cloudflare 部署（Workers 控制台粘贴、Pages 上传都不经过 GitHub Actions）。目前受影响的是 push/PR 的自动检查和 `.github/workflows/sync.yml` 的上游每日同步，后者需要手动同步 fork。
