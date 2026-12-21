@@ -836,6 +836,33 @@ test('/sub 的 UA/参数组合矩阵', async (t) => {
 	}
 });
 
+test('/sub 大响应与 Accept-Encoding：内容完整且不自行压缩', async (t) => {
+	const 环境 = await 创建测试环境();
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	const { token } = await 准备订阅(环境.mf, 环境.KV, cookie);
+	const 节点数 = 2000;
+	await 环境.KV.put('ADD.txt', Array.from({ length: 节点数 }, (_, i) => `198.51.100.${(i % 250) + 1}:${10000 + i}#大节点${i}`).join('\n'));
+
+	const 地址 = `${测试地址}/sub?token=${token}`;
+	const 带压缩 = await 环境.mf.dispatchFetch(地址, { headers: { 'user-agent': 默认UA, 'accept-encoding': 'gzip, br' } });
+	assert.equal(带压缩.status, 200);
+	assert.equal(带压缩.headers.get('content-encoding'), null, 'worker 不应自行压缩');
+	const 文本 = await 带压缩.text();
+	const 行 = 文本.trim().split('\n');
+	assert.equal(行.length, 节点数);
+	assert.ok(行.every(行内容 => 行内容.startsWith('vless://') && 行内容.includes('@')));
+	assert.ok(文本.length > 200 * 1024, `响应应超过 200KB，实际 ${文本.length} 字节`);
+
+	// 不带 Accept-Encoding 时内容一致
+	const 无压缩 = await 环境.mf.dispatchFetch(地址, { headers: { 'user-agent': 默认UA } });
+	assert.equal(await 无压缩.text(), 文本);
+
+	// base64 变体同样完整
+	const b64 = await 环境.mf.dispatchFetch(地址 + '&b64=1', { headers: { 'user-agent': 默认UA } });
+	assert.equal(atob(await b64.text()), 文本);
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());
