@@ -10,7 +10,8 @@
     "check": "node --check _worker.js && node scripts/check-test-count.mjs",
     "test": "node --test test/*.test.mjs",
     "hooks:install": "git config core.hooksPath .githooks",
-    "push": "bash scripts/push.sh"
+    "push": "bash scripts/push.sh",
+    "smoke": "node scripts/smoke.mjs"
   },
   "devDependencies": {
     "miniflare": "^4.20260730.0"

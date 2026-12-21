@@ -28,7 +28,8 @@
 | `7cdc4b4` | 补 KV 缺失但设置 UUID 时的运行时测试 |
 | `328a703` | 新增测试数量同步校验脚本（`npm run check` 中执行） |
 | `d45a161` | 新增 wrangler 部署配置回归测试 |
-| 本次提交 | 在 fork-changes 加测试清单总览 |
+| `8c0250f` | 在 fork-changes 加测试清单总览 |
+| 本次提交 | 新增 `npm run smoke` 请求链路 smoke 并记录耗时 |
 
 ## 安全修复
 
@@ -81,6 +82,22 @@ npm run check   # node --check _worker.js + 测试数量同步校验
 | `test/config.test.mjs` | 部署配置回归 | `wrangler.toml` 的入口文件、兼容日期、KV 绑定名 |
 
 用例总数见上文「共 N 项」，由 `npm run check` 校验（`scripts/check-test-count.mjs`）。
+
+### 本地 smoke 耗时
+
+`npm run smoke` 在 Miniflare 里跑完整链路（未登录跳转 → 登录 → 读配置 → 快速订阅 → `/sub` → 读日志 → 伪装页）并打印每步耗时。
+
+2026-12-21 记录（Node v24.21.0，miniflare 4.20260730.0，三次运行）：
+
+| 运行 | 合计 |
+| :--- | :--- |
+| 1 | 115.6ms |
+| 2 | 87.9ms |
+| 3 | 101.2ms |
+
+第一次运行的分步耗时：冷启动 24.8ms、登录 17.5ms、读配置 38.0ms、快速订阅 3.5ms、`/sub` 20.4ms、读日志 4.8ms、伪装页 6.6ms。
+
+口径：单次请求墙钟时间，包含测试进程与 IPC 开销，不是 CF 生产延迟；Miniflare 实例在计时前已启动，冷启动数字不含 workerd 进程启动时间。数值随机器负载波动，只用于同一机器上的回归对比。
 
 ### 本地门禁（pre-commit）
 

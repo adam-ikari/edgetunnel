@@ -50,8 +50,9 @@
 ```bash
 # 需要 Node.js >= 22.15（开发时使用 Node 24）
 npm install     # 只安装 devDependency: miniflare
-npm test        # 运行 test/unit.test.mjs + test/worker.test.mjs
-npm run check   # node --check _worker.js
+npm test        # 运行 test/*.test.mjs
+npm run check   # node --check _worker.js + 测试数量同步校验
+npm run smoke   # 完整请求链路 smoke，打印每步耗时
 node --test test/worker.test.mjs   # 只跑集成测试
 ```
 
