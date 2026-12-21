@@ -5,6 +5,7 @@
 #   scripts/push.sh [remote] [branch] [--attempts N] [--delay S] [--max-delay S] [--timeout S]
 #
 # 默认: remote=origin, branch=当前分支, 最多 10 次, 初始等待 2s, 上限 60s, 单次超时 90s。
+# 推送返回成功后会核对远端 hash，不一致则继续重试。
 # 非网络类错误（non-fast-forward、分支保护、认证失败等）会立即退出，不做无意义重试。
 set -euo pipefail
 
@@ -16,7 +17,7 @@ MAX_DELAY=60
 TIMEOUT=90
 REMOTE_SET=0
 
-usage() { sed -n '2,8p' "$0"; }
+usage() { sed -n '2,9p' "$0"; }
 
 while [ $# -gt 0 ]; do
 	case "$1" in
@@ -39,6 +40,9 @@ done
 if [ -z "$BRANCH" ]; then
 	BRANCH=$(git rev-parse --abbrev-ref HEAD)
 fi
+if [ "$BRANCH" = HEAD ]; then
+	BRANCH=$(git rev-parse --abbrev-ref HEAD)
+fi
 
 N=1
 WAIT=$DELAY
@@ -57,8 +61,15 @@ while [ "$N" -le "$ATTEMPTS" ]; do
 	cat "$OUT" >&2
 
 	if [ "$STATUS" -eq 0 ]; then
-		echo "[push] 成功（第 $N 次）" >&2
-		exit 0
+		# push 输出成功不等于远端真的更新了，再核对一次远端 hash。
+		LOCAL_SHA=$(git rev-parse --verify "refs/heads/$BRANCH" 2>/dev/null || git rev-parse HEAD)
+		REMOTE_SHA=$(git ls-remote "$REMOTE" "refs/heads/$BRANCH" 2>/dev/null | cut -f1 || true)
+		if [ -n "$REMOTE_SHA" ] && [ "$LOCAL_SHA" = "$REMOTE_SHA" ]; then
+			echo "[push] 成功（第 $N 次）local=$LOCAL_SHA remote=$REMOTE_SHA" >&2
+			exit 0
+		fi
+		echo "[push] 推送返回成功但远端不一致 (local=$LOCAL_SHA remote=${REMOTE_SHA:-?})，继续重试" >&2
+		STATUS=1
 	fi
 
 	# 这类错误重试也没用，直接失败

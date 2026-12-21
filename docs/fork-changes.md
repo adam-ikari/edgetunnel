@@ -18,7 +18,8 @@
 | `559ead0` | 把 pre-commit 钩子内容与启用方式写进本清单 |
 | `451709f` | README 说明 Actions 失败对部署的影响，新增快速订阅路径测试 |
 | `8589810` | 订阅路径边界输入测试，修复空 `sub` 导致的异常 |
-| 本次提交 | 新增 `scripts/push.sh` 推送重试脚本 |
+| `87259c8` | 新增 `scripts/push.sh` 推送重试脚本 |
+| 本次提交 | push.sh 增加远端 hash 核对（对齐 cluster/push-retry.sh） |
 
 ## 安全修复
 
