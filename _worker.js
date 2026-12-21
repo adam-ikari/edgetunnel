@@ -2474,8 +2474,13 @@ function 是私有主机名(主机名) {
 		if (a === 100 && b >= 64 && b <= 127) return true;
 		return false;
 	}
-	if (主机 === '::' || 主机 === '::1') return true;
-	if (/^f[cd][0-9a-f]{2}:/.test(主机) || /^fe[89ab][0-9a-f]:/.test(主机)) return true;
+	if (主机.includes(':')) {
+		if (主机 === '::' || 主机 === '::1') return true;
+		if (/^f[cd][0-9a-f]{2}:/.test(主机) || /^fe[89ab][0-9a-f]:/.test(主机)) return true;
+		return false;
+	}
+	// 单段主机名只会在内网/搜索域里解析
+	if (!主机.includes('.')) return true;
 	return false;
 }
 
@@ -2949,7 +2954,7 @@ async function 整理成数组(内容) {
 }
 
 async function 获取优选订阅生成器数据(优选订阅生成器HOST) {
-	let 优选IP = [], 其他节点LINK = '', 格式化HOST = 优选订阅生成器HOST.replace(/^sub:\/\//i, 'https://').split('#')[0].split('?')[0];
+	let 优选IP = [], 其他节点LINK = '', 格式化HOST = String(优选订阅生成器HOST || '').replace(/^sub:\/\//i, 'https://').split('#')[0].split('?')[0];
 	if (!/^https?:\/\//i.test(格式化HOST)) 格式化HOST = `https://${格式化HOST}`;
 
 	const 合法URL = 校验外链URL(格式化HOST);

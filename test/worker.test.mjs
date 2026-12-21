@@ -180,6 +180,32 @@ test('快速订阅：/KEY 跳转到带 token 的 /sub，错误 KEY 回落伪装�
 	assert.match(await 响应.text(), /Welcome to nginx/);
 });
 
+test('订阅路径边界输入：空 sub、非法协议、超长/非 ASCII token', async (t) => {
+	const 环境 = await 创建测试环境({ bindings: { BEST_SUB: 'true' } });
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	const { token } = await 准备订阅(环境.mf, 环境.KV, cookie);
+
+	// 空 sub：以前会在 null.replace 处抛错，现在应正常返回错误节点
+	let 响应 = await 环境.mf.dispatchFetch(`${测试地址}/sub?token=${token}&sub=`, { headers: { 'user-agent': 默认UA } });
+	assert.equal(响应.status, 200);
+	assert.ok((await 响应.text()).length > 0);
+
+	// 非 http(s) 目标一律不发起请求
+	for (const 目标 of ['javascript:alert(1)', 'file:///etc/passwd', 'https://user:pass@127.0.0.1/']) {
+		响应 = await 环境.mf.dispatchFetch(`${测试地址}/sub?token=${token}&sub=${encodeURIComponent(目标)}`, { headers: { 'user-agent': 默认UA } });
+		assert.equal(响应.status, 200, 目标);
+	}
+	assert.ok(!环境.外部请求.some(地址 => 地址.includes('127.0.0.1') || 地址.startsWith('file:') || 地址.startsWith('javascript:') || 地址.startsWith('https://file')));
+
+	// 超长与非 ASCII token 均拒绝
+	for (const 错误token of ['a'.repeat(10000), '%E4%BB%A4%E7%89%8C']) {
+		const 拒绝响应 = await 环境.mf.dispatchFetch(`${测试地址}/sub?token=${错误token}`, { headers: { 'user-agent': 默认UA } });
+		assert.equal(拒绝响应.status, 200);
+		assert.match(await 拒绝响应.text(), /Welcome to nginx/);
+	}
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());

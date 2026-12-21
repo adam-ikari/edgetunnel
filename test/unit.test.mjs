@@ -70,6 +70,8 @@ test('私有主机名判定', () => {
 	assert.equal(worker.是私有主机名('fe80::1'), true);
 	assert.equal(worker.是私有主机名('8.8.8.8'), false);
 	assert.equal(worker.是私有主机名('172.32.0.1'), false);
+	assert.equal(worker.是私有主机名('2001:db8::1'), false);
+	assert.equal(worker.是私有主机名('intranet'), true);
 	assert.equal(worker.是私有主机名('example.com'), false);
 });
 
