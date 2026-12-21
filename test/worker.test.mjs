@@ -292,6 +292,30 @@ test('会话过期：过期令牌拒绝，未过期令牌可访问', async (t) =
 	assert.match(登录结果.setCookie, /Max-Age=86400/);
 });
 
+test('订阅路径超大请求头：不崩溃、日志截断并转义', async (t) => {
+	const 环境 = await 创建测试环境();
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	const { token } = await 准备订阅(环境.mf, 环境.KV, cookie);
+
+	const 超长UA = 'Mozilla/5.0 <script>alert(1)</script> ' + 'A'.repeat(8 * 1024);
+	const 响应 = await 环境.mf.dispatchFetch(`${测试地址}/sub?token=${token}`, { headers: { 'user-agent': 超长UA } });
+	assert.equal(响应.status, 200);
+	assert.ok((await 响应.text()).includes('104.16.0.1:443'), '超大 header 不应影响订阅生成');
+
+	const 日志 = JSON.parse(await 等待(async () => await 环境.KV.get('log.json')));
+	const 条目 = 日志.find(项 => 项.TYPE === 'Get_SUB');
+	assert.ok(条目, '应写入订阅日志');
+	assert.ok(条目.UA.length <= 512 * 5, `UA 应有界（先截断 512 再转义，最坏 5 倍膨胀），实际 ${条目.UA.length}`);
+	assert.ok(!条目.UA.includes('<script>'), 'UA 不得保留原始脚本标签');
+	assert.ok(条目.UA.includes('&lt;script&gt;'), 'UA 应被 HTML 转义');
+
+	// 超大 Cookie 走鉴权分支也不应崩溃
+	const 大Cookie = 'auth=' + 'x'.repeat(16 * 1024);
+	const 管理响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin`, { headers: { cookie: 大Cookie, 'user-agent': 默认UA }, redirect: 'manual' });
+	assert.equal(管理响应.status, 302);
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());
