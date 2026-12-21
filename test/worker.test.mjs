@@ -376,6 +376,32 @@ test('/admin/init 重复调用幂等', async (t) => {
 	assert.equal(日志二.filter(项 => 项.TYPE === 'Init_Config').length, 1, '重复 init 的日志应被去重');
 });
 
+test('/sub 对 HEAD 与 Range 请求的行为', async (t) => {
+	const 环境 = await 创建测试环境();
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	const { token } = await 准备订阅(环境.mf, 环境.KV, cookie);
+	const 地址 = `${测试地址}/sub?token=${token}`;
+
+	const 普通响应 = await 环境.mf.dispatchFetch(地址, { headers: { 'user-agent': 默认UA } });
+	const 完整内容 = await 普通响应.text();
+	assert.equal(普通响应.status, 200);
+
+	// Range 被忽略：仍是完整 200，不返回 206
+	const 范围响应 = await 环境.mf.dispatchFetch(地址, { headers: { 'user-agent': 默认UA, range: 'bytes=0-9' } });
+	assert.equal(范围响应.status, 200);
+	assert.equal(范围响应.headers.get('content-range'), null);
+	assert.equal(await 范围响应.text(), 完整内容);
+
+	// HEAD：无响应体，头部与 GET 一致
+	const HEAD响应 = await 环境.mf.dispatchFetch(地址, { method: 'HEAD', headers: { 'user-agent': 默认UA } });
+	assert.equal(HEAD响应.status, 200);
+	assert.equal(await HEAD响应.text(), '');
+	assert.equal(HEAD响应.headers.get('content-type'), 普通响应.headers.get('content-type'));
+	// Subscription-Userinfo 里的用量按当前时间变化，只校验格式
+	assert.match(HEAD响应.headers.get('subscription-userinfo') || '', /^upload=\d+; download=\d+; total=\d+; expire=\d+$/);
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());
