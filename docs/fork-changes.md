@@ -27,7 +27,8 @@
 | `d6e0360` | README 补 noADMIN/noKV 降级行为说明 |
 | `7cdc4b4` | 补 KV 缺失但设置 UUID 时的运行时测试 |
 | `328a703` | 新增测试数量同步校验脚本（`npm run check` 中执行） |
-| 本次提交 | 新增 wrangler 部署配置回归测试 |
+| `d45a161` | 新增 wrangler 部署配置回归测试 |
+| 本次提交 | 在 fork-changes 加测试清单总览 |
 
 ## 安全修复
 
@@ -61,8 +62,8 @@
 
 ```bash
 npm install
-npm test        # test/unit.test.mjs + test/worker.test.mjs
-npm run check   # node --check _worker.js
+npm test        # test/*.test.mjs
+npm run check   # node --check _worker.js + 测试数量同步校验
 ```
 
 - 共 23 项：9 项纯函数单元测试 + 13 项 Miniflare 集成测试 + 1 项部署配置回归测试。
@@ -70,6 +71,16 @@ npm run check   # node --check _worker.js
 - Miniflare 的 `compatibilityDate` 从 `wrangler.toml` 读取。
 - 不使用任何真实密钥，测试里是固定的 `ADMIN` / `KEY`。
 - `npx --yes wrangler@4 deploy --dry-run` 通过（打包 206.86 KiB / gzip 45.80 KiB，KV 未绑定时也可打包）。
+
+### 测试清单总览
+
+| 文件 | 类型 | 覆盖内容 |
+| :--- | :--- | :--- |
+| `test/unit.test.mjs` | 纯函数单元测试 | 恒定时间比较、认证令牌生成/验证、Cookie 读取、外链/私有主机/目标地址/反代地址校验、HTML 转义、日志 URL 脱敏 |
+| `test/worker.test.mjs` | Miniflare 集成测试 | 管理页鉴权与 Cookie、`/sub` 订阅与鉴权拒绝、优选生成器 SSRF、`/admin/getADDAPI` SSRF、1101 页 XSS、管理配置保存、订阅转换错误、快速订阅、订阅边界输入、noADMIN/noKV 降级、KV 日志脱敏 |
+| `test/config.test.mjs` | 部署配置回归 | `wrangler.toml` 的入口文件、兼容日期、KV 绑定名 |
+
+用例总数见上文「共 N 项」，由 `npm run check` 校验（`scripts/check-test-count.mjs`）。
 
 ### 本地门禁（pre-commit）
 
