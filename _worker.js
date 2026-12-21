@@ -59,16 +59,21 @@ export default {
 				} else if (访问路径 === 'login') {//处理登录页面和登录请求
 					const authCookie = 读取认证Cookie(request);
 					if (await 验证认证令牌(authCookie, UA, 加密秘钥, 管理员密码)) return new Response('重定向中...', { status: 302, headers: { 'Location': '/admin' } });
+					const 登录限流键 = 取登录限流键(request, 访问IP);
 					if (request.method === 'POST') {
+						const 剩余锁定 = 查询登录锁定(登录限流键);
+						if (剩余锁定 > 0) return JSON响应({ success: false, error: `尝试次数过多，请 ${Math.ceil(剩余锁定 / 1000)} 秒后再试` }, 429);
 						const formData = await request.text();
 						const params = new URLSearchParams(formData);
 						const 输入密码 = params.get('password');
 						if (管理员密码 && await 恒定时间比较(输入密码 || '', 管理员密码)) {
+							登录失败记录.delete(登录限流键);
 							// 密码正确，设置cookie并返回成功标记
 							const 响应 = JSON响应({ success: true });
 							响应.headers.set('Set-Cookie', `auth=${await 生成认证令牌(UA, 加密秘钥, 管理员密码)}; Path=/; Max-Age=86400; HttpOnly; Secure; SameSite=Lax`);
 							return 响应;
 						}
+						记录登录失败(登录限流键);
 					}
 					return fetch(Pages静态页面 + '/login');
 				} else if (访问路径 === 'admin' || 访问路径.startsWith('admin/')) {//验证cookie后响应管理页面
@@ -2378,6 +2383,37 @@ async function 恒定时间比较(左, 右) {
 }
 
 const 认证Cookie名 = 'auth', 认证令牌有效期 = 86400;
+const 登录失败上限 = 5, 登录失败窗口 = 10 * 60 * 1000, 登录锁定时长 = 10 * 60 * 1000, 登录记录上限 = 1000;
+const 登录失败记录 = new Map();
+
+// 内存级登录限流：每个 isolate 独立、冷启动会重置，只能挡暴力尝试，不能替代强密码。
+function 取登录限流键(request, 访问IP) {
+	return request.headers.get('CF-Connecting-IP') || 访问IP || '未知IP';
+}
+function 查询登录锁定(键) {
+	const 记录 = 登录失败记录.get(键);
+	if (!记录) return 0;
+	const 现在 = Date.now();
+	if (记录.锁定直到 > 现在) return 记录.锁定直到 - 现在;
+	if (现在 - 记录.首次时间 > 登录失败窗口) 登录失败记录.delete(键);
+	return 0;
+}
+function 记录登录失败(键) {
+	const 现在 = Date.now();
+	let 记录 = 登录失败记录.get(键);
+	if (!记录 || 现在 - 记录.首次时间 > 登录失败窗口) 记录 = { 次数: 0, 首次时间: 现在, 锁定直到: 0 };
+	记录.次数 += 1;
+	if (记录.次数 >= 登录失败上限) 记录.锁定直到 = 现在 + 登录锁定时长;
+	登录失败记录.set(键, 记录);
+	// 防止被大量伪造 IP 撑爆内存
+	if (登录失败记录.size > 登录记录上限) {
+		for (const [旧键, 旧记录] of 登录失败记录) {
+			if (旧记录.锁定直到 <= 现在) 登录失败记录.delete(旧键);
+		}
+		if (登录失败记录.size > 登录记录上限) 登录失败记录.clear();
+	}
+}
+
 async function 认证签名(UA, 加密秘钥, 管理员密码, 过期时间) {
 	const 密钥 = await crypto.subtle.importKey('raw', new TextEncoder().encode(`${加密秘钥}\u0000${管理员密码}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
 	const 签名 = await crypto.subtle.sign('HMAC', 密钥, new TextEncoder().encode(`edgetunnel-auth:v2:${过期时间}:${UA}`));

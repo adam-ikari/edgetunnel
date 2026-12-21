@@ -565,6 +565,27 @@ test('/sub 生成器抛异常时降级为错误节点', async (t) => {
 	assert.ok(文本.includes(异常标记));
 });
 
+test('登录失败次数限制：连续失败后锁定，成功后清零', async (t) => {
+	const 环境 = await 创建测试环境();
+	t.after(() => 环境.mf.dispose());
+	const 失败登录 = (IP) => 登录(环境.mf, { 密码: 'wrong-password', 额外头: { 'cf-connecting-ip': IP } });
+	const 正确登录 = (IP) => 登录(环境.mf, { 额外头: { 'cf-connecting-ip': IP } });
+
+	// A: 5 次失败后锁定，锁定期间正确密码也被拒
+	for (let 次 = 0; 次 < 5; 次++) assert.equal((await 失败登录('10.0.0.1')).响应.status, 200);
+	const 锁定 = await 失败登录('10.0.0.1');
+	assert.equal(锁定.响应.status, 429);
+	assert.equal((await 正确登录('10.0.0.1')).响应.status, 429, '锁定期间正确密码也应拒绝');
+
+	// B: 成功登录后计数清零（4 失败 + 成功 + 4 失败仍是 200）
+	for (let 次 = 0; 次 < 4; 次++) assert.equal((await 失败登录('10.0.0.2')).响应.status, 200);
+	assert.equal((await 正确登录('10.0.0.2')).响应.status, 200);
+	for (let 次 = 0; 次 < 4; 次++) assert.equal((await 失败登录('10.0.0.2')).响应.status, 200, '成功登录后计数应清零');
+
+	// C: 不同 IP 互不影响
+	assert.equal((await 正确登录('10.0.0.3')).响应.status, 200);
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());

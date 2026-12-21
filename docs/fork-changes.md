@@ -43,7 +43,8 @@
 | `e6a16fb` | 订阅请求超时（`SUB_TIMEOUT`）与行为测试 |
 | `3844d79` | `SUB_TIMEOUT` 边界测试（超时前保留、超时后丢弃） |
 | `4cd3bdf` | KV 数据损坏降级测试；数量守卫增加分项合计校验 |
-| 本次提交 | 生成器抛异常/返回乱码时的降级测试 |
+| `9286b30` | 生成器抛异常/返回乱码时的降级测试 |
+| 本次提交 | 登录失败次数限制（内存级）与测试 |
 
 ## 安全修复
 
@@ -62,6 +63,7 @@
 | 11 | 隧道目标主机名直接进入 HTTP CONNECT，可 CRLF 注入 | `校验目标地址` 校验主机/端口，SOCKS5 限制主机长度 | `unit` CRLF、端口 0/70000 |
 | 12 | `/sub` 转换失败回显后端异常详情 | 只返回通用错误，详情写 `console.error` | `worker` 不泄露后端文本与 token |
 | 13 | 管理接口无 CSRF 防护，跨站请求可携带 Cookie | 校验 `Origin` 与 `Sec-Fetch-Site`，跨站返回 403 | `worker` 跨站 POST/GET 被拒且 KV 不变 |
+| 14 | 登录无失败次数限制，可暴力尝试 | 内存级限流：5 次失败锁定 10 分钟，成功登录清零 | `worker` 锁定 429、锁定期间正确密码也拒绝、不同 IP 互不影响 |
 
 ## 质量与去重
 
@@ -82,7 +84,7 @@ npm test        # test/*.test.mjs
 npm run check   # node --check _worker.js + 测试数量同步校验
 ```
 
-- 共 36 项：9 项纯函数单元测试 + 26 项 Miniflare 集成测试 + 1 项部署配置回归测试。
+- 共 37 项：9 项纯函数单元测试 + 27 项 Miniflare 集成测试 + 1 项部署配置回归测试。
 - 集成测试加载真实 `_worker.js`，绑定独立 KV；所有出站请求由 `outboundService` 桩接管并记录。
 - Miniflare 的 `compatibilityDate` 从 `wrangler.toml` 读取。
 - 不使用任何真实密钥，测试里是固定的 `ADMIN` / `KEY`。
@@ -93,7 +95,7 @@ npm run check   # node --check _worker.js + 测试数量同步校验
 | 文件 | 类型 | 覆盖内容 |
 | :--- | :--- | :--- |
 | `test/unit.test.mjs` | 纯函数单元测试 | 恒定时间比较、认证令牌生成/验证、Cookie 读取、外链/私有主机/目标地址/反代地址校验、HTML 转义、日志 URL 脱敏 |
-| `test/worker.test.mjs` | Miniflare 集成测试 | 管理页鉴权与 Cookie、管理页 CSRF、会话过期、`/admin/init` 初始化与幂等、管理路径穿越/超长 key、`/sub` 订阅与鉴权拒绝、`/sub` 输出快照、HEAD/Range 行为、并发订阅隔离、单请求超时与 `SUB_TIMEOUT` 边界、KV 数据损坏降级、生成器异常降级、优选生成器 SSRF、`/admin/getADDAPI` SSRF、1101 页 XSS、管理配置保存、订阅转换错误、快速订阅、订阅边界输入、超大请求头、noADMIN/noKV 降级、KV 日志脱敏 |
+| `test/worker.test.mjs` | Miniflare 集成测试 | 管理页鉴权与 Cookie、登录失败锁定、管理页 CSRF、会话过期、`/admin/init` 初始化与幂等、管理路径穿越/超长 key、`/sub` 订阅与鉴权拒绝、`/sub` 输出快照、HEAD/Range 行为、并发订阅隔离、单请求超时与 `SUB_TIMEOUT` 边界、KV 数据损坏降级、生成器异常降级、优选生成器 SSRF、`/admin/getADDAPI` SSRF、1101 页 XSS、管理配置保存、订阅转换错误、快速订阅、订阅边界输入、超大请求头、noADMIN/noKV 降级、KV 日志脱敏 |
 | `test/config.test.mjs` | 部署配置回归 | `wrangler.toml` 的入口文件、兼容日期、KV 绑定名 |
 
 用例总数见上文「共 N 项」，由 `npm run check` 校验（`scripts/check-test-count.mjs`）。
@@ -155,5 +157,6 @@ npm test
 ## 已知限制
 
 - 私网判断基于字面地址，未做 DNS 解析后的二次校验（Workers 没有同步 DNS API）。
+- 登录限流是内存级的（每 isolate 独立、冷启动重置），只能减缓暴力尝试，不替代强密码。
 - 订阅 token 仍是 `MD5MD5(host + userID)`，为兼容已分发的订阅链接未改动。
 - 管理面板前端在外部 Pages 静态站点，只能在数据侧（日志、配置）做 XSS 防护。

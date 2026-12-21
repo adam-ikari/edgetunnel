@@ -56,10 +56,10 @@ export async function 创建测试环境({ bindings = {}, 外部响应, kv = tru
 	return { mf, KV, 外部请求 };
 }
 
-export async function 登录(mf, { 密码 = 管理员密码, UA = 默认UA } = {}) {
+export async function 登录(mf, { 密码 = 管理员密码, UA = 默认UA, 额外头 = {} } = {}) {
 	const 响应 = await mf.dispatchFetch(`${测试地址}/login`, {
 		method: 'POST',
-		headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': UA },
+		headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': UA, ...额外头 },
 		body: `password=${encodeURIComponent(密码)}`,
 	});
 	const setCookie = 响应.headers.get('set-cookie') || '';
