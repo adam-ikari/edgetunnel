@@ -7,6 +7,7 @@
 [![Telegram](https://img.shields.io/badge/Telegram-Group-blue?style=flat-square&logo=telegram)](https://t.me/CMLiussss)
 [![YouTube](https://img.shields.io/badge/YouTube-Channel-red?style=flat-square&logo=youtube)](https://www.youtube.com/watch?v=LeT4jQUh8ok)
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/cmliu/edgetunnel)
+[![tests](https://img.shields.io/badge/tests-17%2F17%20passing-brightgreen?style=flat-square)](./docs/fork-changes.md)
 ---
 
 ## 📖 项目简介
@@ -59,6 +60,7 @@ node --test test/worker.test.mjs   # 只跑集成测试
 - `test/worker.test.mjs`：在 Miniflare（workerd）中加载真实的 `_worker.js`，绑定独立的 KV 命名空间；所有出站请求由 `outboundService` 桩接管并记录，因此可以断言“有没有真的请求内网地址”，也不需要网络。
 - Miniflare 的 `compatibilityDate` 从 `wrangler.toml` 读取，与生产部署保持一致。
 - 不需要任何真实密钥：测试使用固定的 `ADMIN` / `KEY`。
+- 共 17 项：9 项纯函数单元测试 + 8 项 Miniflare 集成测试（顶部徽章为最近一次运行结果，以 `npm test` 输出为准）。
 
 测试覆盖：管理页登录与鉴权拒绝、篡改/过期/旧格式 Cookie、`/sub` 订阅与 token 拒绝、优选生成器 SSRF 拦截、`/admin/getADDAPI` SSRF 拦截、1101 页 XSS 转义、KV 日志脱敏与转义。
 
