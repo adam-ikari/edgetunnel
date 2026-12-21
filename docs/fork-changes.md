@@ -23,7 +23,8 @@
 | `470bb20` | 新增订阅鉴权拒绝测试；wrangler dry-run 通过 |
 | `9d5303e` | README 补 wrangler 部署、排查与回滚步骤 |
 | `645578b` | 新增回滚演练脚本，记录 `470bb20` 的演练结果 |
-| 本次提交 | 补充 noADMIN/noKV 静态提示页测试 |
+| `fb4675d` | 补充 noADMIN/noKV 静态提示页测试 |
+| 本次提交 | README 补 noADMIN/noKV 降级行为说明 |
 
 ## 安全修复
 
