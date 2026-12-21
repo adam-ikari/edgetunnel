@@ -221,6 +221,20 @@ test('订阅鉴权拒绝：空 token 与 BEST_SUB 关闭时的生成器 UA 伪�
 	}
 });
 
+test('缺少 ADMIN 或 KV 时返回静态提示页', async (t) => {
+	const 无ADMIN = await 创建测试环境({ bindings: { ADMIN: '', KEY: '' } });
+	t.after(() => 无ADMIN.mf.dispose());
+	let 响应 = await 无ADMIN.mf.dispatchFetch(`${测试地址}/admin`);
+	assert.equal(响应.status, 404);
+	assert.match(await 响应.text(), /no-admin-page/);
+
+	const 无KV = await 创建测试环境({ kv: false });
+	t.after(() => 无KV.mf.dispose());
+	响应 = await 无KV.mf.dispatchFetch(`${测试地址}/admin`);
+	assert.equal(响应.status, 404);
+	assert.match(await 响应.text(), /no-kv-page/);
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());

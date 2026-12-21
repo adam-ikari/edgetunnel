@@ -23,6 +23,8 @@ export function 默认外部响应(request) {
 	if (url.hostname === 'edt-pages.github.io') {
 		if (url.pathname === '/login') return new Response('<html>login-page</html>', { headers: { 'content-type': 'text/html' } });
 		if (url.pathname.startsWith('/admin')) return new Response('<html>admin-page</html>', { headers: { 'content-type': 'text/html' } });
+		if (url.pathname === '/noADMIN') return new Response('no-admin-page', { status: 404, headers: { 'content-type': 'text/html' } });
+		if (url.pathname === '/noKV') return new Response('no-kv-page', { status: 404, headers: { 'content-type': 'text/html' } });
 		return new Response('missing-page', { status: 404, headers: { 'content-type': 'text/html' } });
 	}
 	if (url.hostname === 'raw.githubusercontent.com') return new Response('104.16.0.0/13\n', { headers: { 'content-type': 'text/plain' } });
@@ -36,21 +38,21 @@ export function 默认外部响应(request) {
 	return new Response(`stub:${request.url}`, { headers: { 'content-type': 'text/plain' } });
 }
 
-export async function 创建测试环境({ bindings = {}, 外部响应 } = {}) {
+export async function 创建测试环境({ bindings = {}, 外部响应, kv = true } = {}) {
 	const 外部请求 = [];
 	const mf = new Miniflare({
 		modules: true,
 		scriptPath: path.join(项目根目录, 入口文件),
 		compatibilityDate: 兼容日期,
 		cf: true,
-		kvNamespaces: ['KV'],
+		kvNamespaces: kv === false ? [] : ['KV'],
 		bindings: { ADMIN: 管理员密码, KEY: 加密秘钥, ...bindings },
 		outboundService: async (request) => {
 			外部请求.push(request.url);
 			return (外部响应 || 默认外部响应)(request);
 		},
 	});
-	const KV = await mf.getKVNamespace('KV');
+	const KV = kv === false ? null : await mf.getKVNamespace('KV');
 	return { mf, KV, 外部请求 };
 }
 

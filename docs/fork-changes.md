@@ -22,7 +22,8 @@
 | `fce8e3c` | push.sh 增加远端 hash 核对（对齐 cluster/push-retry.sh） |
 | `470bb20` | 新增订阅鉴权拒绝测试；wrangler dry-run 通过 |
 | `9d5303e` | README 补 wrangler 部署、排查与回滚步骤 |
-| 本次提交 | 新增回滚演练脚本，记录 `470bb20` 的演练结果 |
+| `645578b` | 新增回滚演练脚本，记录 `470bb20` 的演练结果 |
+| 本次提交 | 补充 noADMIN/noKV 静态提示页测试 |
 
 ## 安全修复
 
@@ -60,7 +61,7 @@ npm test        # test/unit.test.mjs + test/worker.test.mjs
 npm run check   # node --check _worker.js
 ```
 
-- 共 20 项：9 项纯函数单元测试 + 11 项 Miniflare 集成测试。
+- 共 21 项：9 项纯函数单元测试 + 12 项 Miniflare 集成测试。
 - 集成测试加载真实 `_worker.js`，绑定独立 KV；所有出站请求由 `outboundService` 桩接管并记录。
 - Miniflare 的 `compatibilityDate` 从 `wrangler.toml` 读取。
 - 不使用任何真实密钥，测试里是固定的 `ADMIN` / `KEY`。
