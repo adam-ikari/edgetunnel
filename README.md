@@ -26,6 +26,36 @@
 
 ---
 
+## 🔒 本 fork 的改动
+
+本仓库 fork 自 [cmliu/edgetunnel](https://github.com/cmliu/edgetunnel)，在上游基础上做了安全加固与可测试性改造。部署方式不变：仍然是单个 `_worker.js`，不需要本地依赖。
+
+### 安全修复
+
+- **管理密码与令牌比较**：登录密码、管理 Cookie、订阅 token、`/version` UUID 全部改为恒定时间比较（先 SHA-256 再逐字节异或，不因前缀匹配提前返回）。
+- **管理会话**：`auth` Cookie 改为 HMAC-SHA256 签名的 `v2.<过期时间>.<签名>`，绑定 User-Agent、24 小时过期，并新增 `Secure`、`SameSite=Lax`。旧版 MD5 Cookie 不再有效，升级后需要重新登录。
+- **XSS**：`1101` 伪装页对 Host 和客户端 IP 做 HTML 转义；KV 日志里的 IP、UA、URL、ASN、地区在写入前转义，管理面板读取日志时不再有存储型 XSS 入口。
+- **SSRF / 反代目标校验**：优选订阅生成器、`/admin/getADDAPI`、CF UsageAPI、伪装页地址只允许公网 `http(s)`；`proxyip` 等反代地址只接受 `host[:port]`，拒绝空白、控制字符和 URL；隧道目标地址校验主机与端口，阻断 HTTP CONNECT 头注入（CRLF）和非法端口。
+- **日志与错误信息**：日志 URL 中的 `token`、`password`、`socks5/http/https` 认证信息、`uuid` 等在写入 KV / Telegram 前脱敏；`/sub` 订阅转换失败只返回通用错误，不再回显后端异常详情。
+
+已知限制：`BEST_SUB=true` 时“优选订阅生成器”仍靠 User-Agent 识别调用方（上游协议如此，加共享密钥会破坏实例互操作）；私网判断基于字面地址，未做 DNS 解析后的二次校验。
+
+### 质量与测试
+
+- 去重了 `noADMIN` / `noKV` 两处重复的静态页响应样板（`静态页面响应`）。
+- `node --check _worker.js` 通过。
+- 使用 [Miniflare](https://miniflare.dev/) 本地运行 Worker 测试，不依赖公网：
+
+```bash
+npm install
+npm test        # test/unit.test.mjs + test/worker.test.mjs
+npm run check   # 语法检查
+```
+
+测试覆盖：管理页登录与鉴权拒绝、篡改/过期/旧格式 Cookie、`/sub` 订阅与 token 拒绝、优选生成器 SSRF 拦截、`/admin/getADDAPI` SSRF 拦截、1101 页 XSS 转义、KV 日志脱敏与转义。
+
+---
+
 ## 💡 快速部署
 >[!TIP]
 > 📖 **详尽图文教程**：[edgetunnel 部署指南](https://cmliussss.com/p/edt2/)

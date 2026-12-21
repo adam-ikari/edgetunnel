@@ -1,0 +1,157 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+	创建测试环境, 登录, 读取管理员配置, 准备订阅, 等待, 构造认证令牌,
+	默认UA, 测试地址, 优选订阅生成器UA, 默认外部响应,
+} from './helpers.mjs';
+
+function 取Cookie(响应) {
+	const setCookie = 响应.headers.getSetCookie?.()[0] || 响应.headers.get('set-cookie') || '';
+	return setCookie;
+}
+
+test('管理页鉴权：未登录跳转、错误密码拒绝、Cookie 加固、篡改/过期/旧格式均拒绝', async (t) => {
+	const 环境 = await 创建测试环境();
+	t.after(() => 环境.mf.dispose());
+
+	let 响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin`, { redirect: 'manual' });
+	assert.equal(响应.status, 302);
+	assert.equal(响应.headers.get('location'), '/login');
+
+	const 错误登录 = await 登录(环境.mf, { 密码: 'wrong-password' });
+	assert.equal(错误登录.响应.status, 200);
+	assert.equal(取Cookie(错误登录.响应), '');
+	assert.match(await 错误登录.响应.text(), /login-page/);
+
+	const 正确登录 = await 登录(环境.mf);
+	assert.equal(正确登录.响应.status, 200);
+	assert.deepEqual(await 正确登录.响应.json(), { success: true });
+	const 完整Cookie = 取Cookie(正确登录.响应);
+	assert.match(完整Cookie, /HttpOnly/);
+	assert.match(完整Cookie, /Secure/);
+	assert.match(完整Cookie, /SameSite=Lax/);
+	const cookie = 完整Cookie.split(';')[0];
+
+	响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin`, { headers: { cookie, 'user-agent': 默认UA } });
+	assert.equal(响应.status, 200);
+	assert.match(await 响应.text(), /admin-page/);
+
+	const 篡改 = cookie.slice(0, -1) + (cookie.endsWith('0') ? '1' : '0');
+	响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin`, { headers: { cookie: 篡改, 'user-agent': 默认UA }, redirect: 'manual' });
+	assert.equal(响应.status, 302);
+
+	const 过去 = Math.floor(Date.now() / 1000) - 10;
+	响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin`, { headers: { cookie: `auth=${构造认证令牌({ 过期时间: 过去 })}`, 'user-agent': 默认UA }, redirect: 'manual' });
+	assert.equal(响应.status, 302, '签名正确但过期也必须拒绝');
+
+	响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin`, { headers: { cookie: 'auth=deadbeef', 'user-agent': 默认UA }, redirect: 'manual' });
+	assert.equal(响应.status, 302, '旧版 MD5 Cookie 必须拒绝');
+
+	响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin`, { headers: { cookie, 'user-agent': 'Another-Agent/1.0' }, redirect: 'manual' });
+	assert.equal(响应.status, 302, 'Cookie 与 UA 绑定');
+});
+
+test('订阅 /sub：无 token 与错误 token 不泄露，正确 token 正常生成', async (t) => {
+	const 环境 = await 创建测试环境();
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	const { token } = await 准备订阅(环境.mf, 环境.KV, cookie);
+
+	for (const 查询 of ['', '?token=wrong-token']) {
+		const 响应 = await 环境.mf.dispatchFetch(`${测试地址}/sub${查询}`, { headers: { 'user-agent': 默认UA } });
+		assert.equal(响应.status, 200);
+		const 文本 = await 响应.text();
+		assert.ok(!文本.includes('104.16.0.1'), '未授权不得返回订阅节点');
+		assert.match(文本, /Welcome to nginx/);
+	}
+
+	const 响应 = await 环境.mf.dispatchFetch(`${测试地址}/sub?token=${token}`, { headers: { 'user-agent': 默认UA } });
+	assert.equal(响应.status, 200);
+	assert.match(响应.headers.get('content-type') || '', /text\/plain/);
+	assert.ok((await 响应.text()).includes('104.16.0.1:443'), '应包含 KV 中配置的优选 IP');
+});
+
+test('优选订阅生成器：内网地址被拦截，公网地址正常请求', async (t) => {
+	const 环境 = await 创建测试环境({ bindings: { BEST_SUB: 'true' } });
+	t.after(() => 环境.mf.dispose());
+	const 基础 = `${测试地址}/sub?host=example.com&uuid=00000000-0000-4000-8000-000000000000&sub=`;
+	const 头 = { 'user-agent': 优选订阅生成器UA };
+
+	let 响应 = await 环境.mf.dispatchFetch(基础 + encodeURIComponent('http://127.0.0.1:9999/secret'), { headers: 头 });
+	assert.equal(响应.status, 200);
+	const 文本 = atob(await 响应.text());
+	assert.ok(!环境.外部请求.some(地址 => 地址.includes('127.0.0.1')), '不得请求内网地址');
+	assert.ok(文本.includes('127.0.0.1:1234'), '应返回占位错误节点');
+
+	响应 = await 环境.mf.dispatchFetch(基础 + encodeURIComponent('https://generator.example'), { headers: 头 });
+	assert.equal(响应.status, 200);
+	assert.ok(环境.外部请求.some(地址 => 地址.startsWith('https://generator.example/sub?')), '应请求公网生成器');
+	assert.ok(atob(await 响应.text()).includes('1.2.3.4:443'), '应合并生成器返回的节点');
+});
+
+test('管理接口 /admin/getADDAPI 拒绝内网与非法协议', async (t) => {
+	const 环境 = await 创建测试环境();
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	const 头 = { cookie, 'user-agent': 默认UA };
+
+	for (const 目标 of ['http://127.0.0.1:9999/', 'http://169.254.169.254/latest/meta-data/', 'file:///etc/passwd']) {
+		const 响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin/getADDAPI?url=${encodeURIComponent(目标)}`, { headers: 头 });
+		assert.equal(响应.status, 400, 目标);
+	}
+	assert.ok(!环境.外部请求.some(地址 => 地址.includes('127.0.0.1') || 地址.includes('169.254')));
+
+	const 响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin/getADDAPI?url=${encodeURIComponent('https://generator.example/')}`, { headers: 头 });
+	assert.equal(响应.status, 200);
+	const 数据 = await 响应.json();
+	assert.equal(数据.success, true);
+	assert.ok(数据.data.includes('1.2.3.4:443'));
+});
+
+test('1101 伪装页对 Host 与客户端 IP 做 HTML 转义', async (t) => {
+	const 环境 = await 创建测试环境({ bindings: { URL: '1101' } });
+	t.after(() => 环境.mf.dispose());
+	const 载荷 = '<img src=x onerror=alert(1)>';
+	const 响应 = await 环境.mf.dispatchFetch(`${测试地址}/`, { headers: { 'x-real-ip': 载荷 } });
+	assert.equal(响应.status, 200);
+	const 文本 = await 响应.text();
+	assert.ok(!文本.includes(载荷), '不得原样输出攻击载荷');
+	assert.ok(文本.includes('&lt;img src=x onerror=alert(1)&gt;'));
+});
+
+test('订阅转换失败不泄露后端错误详情', async (t) => {
+	const 环境 = await 创建测试环境({
+		外部响应: (request) => {
+			const url = new URL(request.url);
+			if (url.hostname === 'converter.example') return new Response('backend secret boom', { status: 500 });
+			return 默认外部响应(request);
+		},
+	});
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	const 配置 = await 读取管理员配置(环境.mf, cookie);
+	配置.订阅转换配置.SUBAPI = 'https://converter.example';
+	await 环境.KV.put('config.json', JSON.stringify(配置));
+
+	const 响应 = await 环境.mf.dispatchFetch(`${测试地址}/sub?token=${配置.优选订阅生成.TOKEN}&target=clash`, { headers: { 'user-agent': 默认UA } });
+	assert.equal(响应.status, 500);
+	const 文本 = await 响应.text();
+	assert.ok(!文本.includes('boom'), '不得回显后端错误详情');
+	assert.ok(!文本.includes(配置.优选订阅生成.TOKEN), '不得回显订阅 token');
+});
+
+test('KV 日志：token 脱敏、UA 转义', async (t) => {
+	const 环境 = await 创建测试环境();
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	const { token } = await 准备订阅(环境.mf, 环境.KV, cookie);
+	const UA = 'Mozilla/5.0 <script>alert(1)</script>';
+
+	await 环境.mf.dispatchFetch(`${测试地址}/sub?token=${token}`, { headers: { 'user-agent': UA } });
+	const 日志文本 = await 等待(async () => await 环境.KV.get('log.json'));
+
+	assert.ok(!日志文本.includes(token), '日志不得包含原始订阅 token');
+	assert.ok(日志文本.includes('*'), '日志应包含掩码');
+	assert.ok(!日志文本.includes('<script>'), '日志不得包含原始脚本标签');
+	assert.ok(日志文本.includes('&lt;script&gt;'), '日志应转义脚本标签');
+});
