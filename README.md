@@ -35,6 +35,7 @@
 
 - **管理密码与令牌比较**：登录密码、管理 Cookie、订阅 token、`/version` UUID 全部改为恒定时间比较（先 SHA-256 再逐字节异或，不因前缀匹配提前返回）。
 - **管理会话**：`auth` Cookie 改为 HMAC-SHA256 签名的 `v2.<过期时间>.<签名>`，绑定 User-Agent、24 小时过期，并新增 `Secure`、`SameSite=Lax`。旧版 MD5 Cookie 不再有效，升级后需要重新登录。
+- **登录失败锁定**：同一客户端 5 次失败后锁定 10 分钟，锁定期间正确密码也返回 429，成功登录清零。限流是内存级的：每 isolate 独立、冷启动会重置，只能减缓暴力尝试，不能替代强密码。
 - **XSS**：`1101` 伪装页对 Host 和客户端 IP 做 HTML 转义；KV 日志里的 IP、UA、URL、ASN、地区在写入前转义，管理面板读取日志时不再有存储型 XSS 入口。
 - **SSRF / 反代目标校验**：优选订阅生成器、`/admin/getADDAPI`、CF UsageAPI、伪装页地址只允许公网 `http(s)`；`proxyip` 等反代地址只接受 `host[:port]`，拒绝空白、控制字符和 URL；隧道目标地址校验主机与端口，阻断 HTTP CONNECT 头注入（CRLF）和非法端口。
 - **日志与错误信息**：日志 URL 中的 `token`、`password`、`socks5/http/https` 认证信息、`uuid` 等在写入 KV / Telegram 前脱敏；`/sub` 订阅转换失败只返回通用错误，不再回显后端异常详情。
