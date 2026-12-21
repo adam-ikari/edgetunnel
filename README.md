@@ -57,8 +57,8 @@ node --test test/worker.test.mjs   # 只跑集成测试
 
 测试说明：
 - `test/unit.test.mjs`：通过 Node 的模块解析钩子把 `cloudflare:sockets` 换成桩，直接导入 `_worker.js` 中的纯函数（恒定时间比较、认证令牌、SSRF 校验、HTML 转义、日志脱敏等）。
+- `wrangler.toml` 与测试的一致性：测试从它读取 `main`（入口文件）和 `compatibility_date`；KV 绑定由 Miniflare 在测试里创建，所以 `[[kv_namespaces]]` 保持注释即可，部署时再填 id。
 - `test/worker.test.mjs`：在 Miniflare（workerd）中加载真实的 `_worker.js`，绑定独立的 KV 命名空间；所有出站请求由 `outboundService` 桩接管并记录，因此可以断言“有没有真的请求内网地址”，也不需要网络。
-- Miniflare 的 `compatibilityDate` 从 `wrangler.toml` 读取，与生产部署保持一致。
 - 不需要任何真实密钥：测试使用固定的 `ADMIN` / `KEY`。
 - 共 17 项：9 项纯函数单元测试 + 8 项 Miniflare 集成测试（顶部徽章为最近一次运行结果，以 `npm test` 输出为准）。
 
@@ -80,7 +80,7 @@ node --test test/worker.test.mjs   # 只跑集成测试
 
 1. 部署 CF Worker：
    - 在 CF Worker 控制台中创建一个新的 Worker。
-   - 将 [worker.js](https://github.com/cmliu/edgetunnel/blob/main/_worker.js) 的内容粘贴到 Worker 编辑器中。
+   - 将 [_worker.js](https://github.com/cmliu/edgetunnel/blob/main/_worker.js) 的内容粘贴到 Worker 编辑器中。
    - 在左侧的 `设置`选项卡中，选择 `变量` > `添加变量`。
      变量名称填写**ADMIN**，值则为你的管理员密码，后点击 `保存`即可。
 

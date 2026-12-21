@@ -1,5 +1,8 @@
 import { registerHooks } from 'node:module';
 import { createHmac } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -13,7 +16,9 @@ registerHooks({
 	},
 });
 
-const worker = await import('../_worker.js');
+const 项目根目录 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const 入口文件 = /main\s*=\s*"([^"]+)"/.exec(readFileSync(path.join(项目根目录, 'wrangler.toml'), 'utf8'))?.[1] || '_worker.js';
+const worker = await import(path.join(项目根目录, 入口文件));
 
 const UA = 'Mozilla/5.0 (unit-test)', KEY = 'unit-key', PASS = 'unit-password';
 
