@@ -611,6 +611,30 @@ test('管理会话 Cookie 篡改变体全部拒绝', async (t) => {
 	}
 });
 
+test('登录 POST 缺字段与超长字段：按失败处理且计入锁定', async (t) => {
+	const 环境 = await 创建测试环境();
+	t.after(() => 环境.mf.dispose());
+	const 提交 = (body, IP = '10.1.0.1') => 环境.mf.dispatchFetch(`${测试地址}/login`, {
+		method: 'POST',
+		headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 默认UA, 'cf-connecting-ip': IP },
+		body,
+	});
+
+	// 缺 password、空 password、JSON body、只有用户名：都按失败处理，不发 Cookie
+	for (const body of ['', 'password=', '{"password":"x"}', 'username=admin']) {
+		const 响应 = await 提交(body);
+		assert.equal(响应.status, 200, body);
+		assert.equal(响应.headers.get('set-cookie'), null, body);
+	}
+
+	// 超长字段不崩溃，也计入失败次数：4 + 1 次后第 6 次应被锁定
+	assert.equal((await 提交('password=' + 'A'.repeat(100 * 1024))).status, 200);
+	assert.equal((await 提交('password=' + 'A'.repeat(100 * 1024))).status, 429, '超长密码也应计入失败次数');
+
+	// 锁定期间正确密码也被拒
+	assert.equal((await 登录(环境.mf, { 额外头: { 'cf-connecting-ip': '10.1.0.1' } })).响应.status, 429);
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());
