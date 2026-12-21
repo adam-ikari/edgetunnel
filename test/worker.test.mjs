@@ -251,6 +251,27 @@ test('KV 缺失但设置了 UUID：伪装页与 /version 正常运行', async (t
 	assert.ok((await 版本响应.json()).Version > 0);
 });
 
+test('管理页 CSRF：跨站 Origin / Sec-Fetch-Site 被拒绝', async (t) => {
+	const 环境 = await 创建测试环境();
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	const 头 = { cookie, 'user-agent': 默认UA, 'content-type': 'application/json' };
+	const 配置 = await 读取管理员配置(环境.mf, cookie);
+
+	// 同源 POST 正常
+	let 响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin/config.json`, { method: 'POST', headers: { ...头, origin: 测试地址 }, body: JSON.stringify(配置) });
+	assert.equal(响应.status, 200);
+
+	// 跨站 Origin 的 POST 被拒绝，KV 不变
+	响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin/config.json`, { method: 'POST', headers: { ...头, origin: 'https://evil.example' }, body: JSON.stringify({ ...配置, PATH: '/hacked' }) });
+	assert.equal(响应.status, 403);
+	assert.notEqual(JSON.parse(await 环境.KV.get('config.json')).PATH, '/hacked');
+
+	// 跨站 GET（如 <img src=/admin/init>）也被拒绝
+	响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin/init`, { headers: { cookie, 'user-agent': 默认UA, 'sec-fetch-site': 'cross-site' } });
+	assert.equal(响应.status, 403);
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());

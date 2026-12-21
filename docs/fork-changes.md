@@ -30,7 +30,8 @@
 | `d45a161` | 新增 wrangler 部署配置回归测试 |
 | `8c0250f` | 在 fork-changes 加测试清单总览 |
 | `f0b77e0` | 新增 `npm run smoke` 请求链路 smoke 并记录耗时 |
-| 本次提交 | README 写入耗时基线，check 中加入 2x 基线软断言 |
+| `ce64da5` | README 写入耗时基线，check 中加入 2x 基线软断言 |
+| 本次提交 | 管理页 CSRF 防护（Origin / Sec-Fetch-Site）与测试 |
 
 ## 安全修复
 
@@ -48,6 +49,7 @@
 | 10 | `proxyip` 等反代地址可含换行、URL、口令 | `校验反代地址`：只接受 `host[:port]` | `unit` 注入字符串被拒 |
 | 11 | 隧道目标主机名直接进入 HTTP CONNECT，可 CRLF 注入 | `校验目标地址` 校验主机/端口，SOCKS5 限制主机长度 | `unit` CRLF、端口 0/70000 |
 | 12 | `/sub` 转换失败回显后端异常详情 | 只返回通用错误，详情写 `console.error` | `worker` 不泄露后端文本与 token |
+| 13 | 管理接口无 CSRF 防护，跨站请求可携带 Cookie | 校验 `Origin` 与 `Sec-Fetch-Site`，跨站返回 403 | `worker` 跨站 POST/GET 被拒且 KV 不变 |
 
 ## 质量与去重
 
@@ -68,7 +70,7 @@ npm test        # test/*.test.mjs
 npm run check   # node --check _worker.js + 测试数量同步校验
 ```
 
-- 共 23 项：9 项纯函数单元测试 + 13 项 Miniflare 集成测试 + 1 项部署配置回归测试。
+- 共 24 项：9 项纯函数单元测试 + 14 项 Miniflare 集成测试 + 1 项部署配置回归测试。
 - 集成测试加载真实 `_worker.js`，绑定独立 KV；所有出站请求由 `outboundService` 桩接管并记录。
 - Miniflare 的 `compatibilityDate` 从 `wrangler.toml` 读取。
 - 不使用任何真实密钥，测试里是固定的 `ADMIN` / `KEY`。
@@ -79,7 +81,7 @@ npm run check   # node --check _worker.js + 测试数量同步校验
 | 文件 | 类型 | 覆盖内容 |
 | :--- | :--- | :--- |
 | `test/unit.test.mjs` | 纯函数单元测试 | 恒定时间比较、认证令牌生成/验证、Cookie 读取、外链/私有主机/目标地址/反代地址校验、HTML 转义、日志 URL 脱敏 |
-| `test/worker.test.mjs` | Miniflare 集成测试 | 管理页鉴权与 Cookie、`/sub` 订阅与鉴权拒绝、优选生成器 SSRF、`/admin/getADDAPI` SSRF、1101 页 XSS、管理配置保存、订阅转换错误、快速订阅、订阅边界输入、noADMIN/noKV 降级、KV 日志脱敏 |
+| `test/worker.test.mjs` | Miniflare 集成测试 | 管理页鉴权与 Cookie、管理页 CSRF、`/sub` 订阅与鉴权拒绝、优选生成器 SSRF、`/admin/getADDAPI` SSRF、1101 页 XSS、管理配置保存、订阅转换错误、快速订阅、订阅边界输入、noADMIN/noKV 降级、KV 日志脱敏 |
 | `test/config.test.mjs` | 部署配置回归 | `wrangler.toml` 的入口文件、兼容日期、KV 绑定名 |
 
 用例总数见上文「共 N 项」，由 `npm run check` 校验（`scripts/check-test-count.mjs`）。

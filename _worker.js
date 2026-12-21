@@ -74,6 +74,9 @@ export default {
 					const authCookie = 读取认证Cookie(request);
 					// 没有cookie或cookie错误，跳转到/login页面
 					if (!await 验证认证令牌(authCookie, UA, 加密秘钥, 管理员密码)) return new Response('重定向中...', { status: 302, headers: { 'Location': '/login' } });
+					// CSRF 防护：跨站来源即使带着 Cookie 也拒绝
+					const 请求来源 = request.headers.get('Origin'), 站点来源 = request.headers.get('Sec-Fetch-Site');
+					if ((请求来源 && 请求来源 !== url.origin) || 站点来源 === 'cross-site') return JSON响应({ error: '跨站请求被拒绝' }, 403);
 					if (访问路径 === 'admin/log.json') {// 读取日志内容
 						const 读取日志内容 = await env.KV.get('log.json') || '[]';
 						return new Response(读取日志内容, { status: 200, headers: { 'Content-Type': 'application/json;charset=utf-8' } });
