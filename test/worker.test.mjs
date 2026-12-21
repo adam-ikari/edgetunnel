@@ -863,6 +863,31 @@ test('/sub 大响应与 Accept-Encoding：内容完整且不自行压缩', async
 	assert.equal(atob(await b64.text()), 文本);
 });
 
+test('管理登出：清除 Cookie 并跳转登录页', async (t) => {
+	const 环境 = await 创建测试环境();
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+
+	// 登录状态下访问 /login 会跳到 /admin
+	let 响应 = await 环境.mf.dispatchFetch(`${测试地址}/login`, { headers: { cookie, 'user-agent': 默认UA }, redirect: 'manual' });
+	assert.equal(响应.status, 302);
+	assert.equal(响应.headers.get('location'), '/admin');
+
+	// /logout 清除 Cookie
+	响应 = await 环境.mf.dispatchFetch(`${测试地址}/logout`, { headers: { cookie, 'user-agent': 默认UA }, redirect: 'manual' });
+	assert.equal(响应.status, 302);
+	assert.equal(响应.headers.get('location'), '/login');
+	const 清除 = 取Cookie(响应);
+	assert.match(清除, /^auth=;/);
+	assert.match(清除, /Max-Age=0/);
+	assert.match(清除, /HttpOnly/);
+
+	// 任意 UUID 形状的路径同样清除
+	响应 = await 环境.mf.dispatchFetch(`${测试地址}/00000000-0000-4000-8000-000000000000`, { headers: { cookie, 'user-agent': 默认UA }, redirect: 'manual' });
+	assert.equal(响应.status, 302);
+	assert.match(取Cookie(响应), /Max-Age=0/);
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());

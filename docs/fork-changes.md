@@ -54,7 +54,8 @@
 | `d0f1a7b` | 管理 KV 写入校验与敏感字段掩码测试 |
 | `e28e148` | 管理接口鉴权与来源校验分支测试 |
 | `5e987e9` | `/sub` 的 UA/参数组合矩阵测试 |
-| 本次提交 | `/sub` 大响应与 Accept-Encoding 测试 |
+| `713caf5` | `/sub` 大响应与 Accept-Encoding 测试 |
+| 本次提交 | 管理登出测试；记录无状态会话的登出限制 |
 
 ## 安全修复
 
@@ -94,7 +95,7 @@ npm test        # test/*.test.mjs
 npm run check   # node --check _worker.js + 测试数量同步校验
 ```
 
-- 共 46 项：9 项纯函数单元测试 + 36 项 Miniflare 集成测试 + 1 项部署配置回归测试。
+- 共 47 项：9 项纯函数单元测试 + 37 项 Miniflare 集成测试 + 1 项部署配置回归测试。
 - 集成测试加载真实 `_worker.js`，绑定独立 KV；所有出站请求由 `outboundService` 桩接管并记录。
 - Miniflare 的 `compatibilityDate` 从 `wrangler.toml` 读取。
 - 不使用任何真实密钥，测试里是固定的 `ADMIN` / `KEY`。
@@ -105,7 +106,7 @@ npm run check   # node --check _worker.js + 测试数量同步校验
 | 文件 | 类型 | 覆盖内容 |
 | :--- | :--- | :--- |
 | `test/unit.test.mjs` | 纯函数单元测试 | 恒定时间比较、认证令牌生成/验证、Cookie 读取、外链/私有主机/目标地址/反代地址校验、HTML 转义、日志 URL 脱敏 |
-| `test/worker.test.mjs` | Miniflare 集成测试 | 管理页鉴权与 Cookie、Cookie 篡改变体、登录失败锁定、登录 POST 缺字段/超长字段、管理页 CSRF 与来源校验、会话过期、`/admin/init` 初始化与幂等、管理路径穿越/超长 key、管理 KV 写入与掩码、`/sub` 订阅与鉴权拒绝、`/sub` 输出快照、UA 分支、UA/参数组合矩阵、v2ray base64、缓存头/ETag、HEAD/Range 行为、节点过滤与内容大小、大响应/Accept-Encoding、并发订阅隔离、单请求超时与 `SUB_TIMEOUT` 边界、KV 数据损坏降级、生成器异常降级、优选生成器 SSRF、`/admin/getADDAPI` SSRF、1101 页 XSS、订阅转换错误、快速订阅、订阅边界输入、超大请求头、noADMIN/noKV 降级、KV 日志脱敏 |
+| `test/worker.test.mjs` | Miniflare 集成测试 | 管理页鉴权与 Cookie、Cookie 篡改变体、登录失败锁定、登录 POST 缺字段/超长字段、管理页 CSRF 与来源校验、会话过期、管理登出、`/admin/init` 初始化与幂等、管理路径穿越/超长 key、管理 KV 写入与掩码、`/sub` 订阅与鉴权拒绝、`/sub` 输出快照、UA 分支、UA/参数组合矩阵、v2ray base64、缓存头/ETag、HEAD/Range 行为、节点过滤与内容大小、大响应/Accept-Encoding、并发订阅隔离、单请求超时与 `SUB_TIMEOUT` 边界、KV 数据损坏降级、生成器异常降级、优选生成器 SSRF、`/admin/getADDAPI` SSRF、1101 页 XSS、订阅转换错误、快速订阅、订阅边界输入、超大请求头、noADMIN/noKV 降级、KV 日志脱敏 |
 | `test/config.test.mjs` | 部署配置回归 | `wrangler.toml` 的入口文件、兼容日期、KV 绑定名 |
 
 用例总数见上文「共 N 项」，由 `npm run check` 校验（`scripts/check-test-count.mjs`）。
@@ -168,5 +169,6 @@ npm test
 
 - 私网判断基于字面地址，未做 DNS 解析后的二次校验（Workers 没有同步 DNS API）。
 - 登录限流是内存级的（每 isolate 独立、冷启动重置），只能减缓暴力尝试，不替代强密码。
+- 管理会话是无状态签名令牌：登出只清除浏览器 Cookie，已泄露的令牌在过期前仍然有效。
 - 订阅 token 仍是 `MD5MD5(host + userID)`，为兼容已分发的订阅链接未改动。
 - 管理面板前端在外部 Pages 静态站点，只能在数据侧（日志、配置）做 XSS 防护。
