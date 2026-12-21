@@ -402,6 +402,31 @@ test('/sub 对 HEAD 与 Range 请求的行为', async (t) => {
 	assert.match(HEAD响应.headers.get('subscription-userinfo') || '', /^upload=\d+; download=\d+; total=\d+; expire=\d+$/);
 });
 
+test('管理路径边界：编码穿越与超长 key 不会越界', async (t) => {
+	const 环境 = await 创建测试环境();
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	const 头 = { cookie, 'user-agent': 默认UA };
+
+	// 编码后的 ../ 仍按 admin 前缀处理，只会请求 Pages 的 /admin，不会跑到别处
+	let 响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin/%2e%2e%2f%2e%2e%2fetc%2fpasswd`, { headers: 头 });
+	assert.equal(响应.status, 200);
+	assert.match(await 响应.text(), /admin-page/);
+	const Pages请求 = 环境.外部请求.filter(地址 => 地址.startsWith('https://edt-pages.github.io/'));
+	assert.ok(Pages请求.length > 0);
+	for (const 地址 of Pages请求) assert.ok(地址.startsWith('https://edt-pages.github.io/admin'), 地址);
+
+	// 超长 key 不崩溃
+	响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin/${'a'.repeat(8192)}`, { headers: 头 });
+	assert.equal(响应.status, 200);
+	assert.match(await 响应.text(), /admin-page/);
+
+	// 未认证时超长路径仍然先跳登录
+	响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin/${'a'.repeat(8192)}`, { redirect: 'manual' });
+	assert.equal(响应.status, 302);
+	assert.equal(响应.headers.get('location'), '/login');
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());
