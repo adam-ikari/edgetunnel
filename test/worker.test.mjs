@@ -735,6 +735,37 @@ test('订阅节点过滤与内容大小边界', async (t) => {
 	assert.ok(文本.length > 200 * 100, `订阅内容应随节点数增长，实际 ${文本.length} 字节`);
 });
 
+test('管理 KV 写入：cf.json/tg.json 校验与敏感字段掩码', async (t) => {
+	const 环境 = await 创建测试环境();
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	const 头 = { cookie, 'user-agent': 默认UA, 'content-type': 'application/json' };
+	const 提交 = (路径, 数据) => 环境.mf.dispatchFetch(`${测试地址}/admin/${路径}`, { method: 'POST', headers: 头, body: JSON.stringify(数据) });
+
+	// cf.json：不完整拒绝，完整写入
+	let 响应 = await 提交('cf.json', {});
+	assert.equal(响应.status, 400);
+	响应 = await 提交('cf.json', { Email: 'a@example.com', GlobalAPIKey: 'cf-global-key-123456' });
+	assert.equal(响应.status, 200);
+	const cf = JSON.parse(await 环境.KV.get('cf.json'));
+	assert.equal(cf.Email, 'a@example.com');
+	assert.equal(cf.GlobalAPIKey, 'cf-global-key-123456');
+
+	// tg.json：不完整拒绝，完整写入
+	响应 = await 提交('tg.json', { BotToken: 'bot-token-123456' });
+	assert.equal(响应.status, 400);
+	响应 = await 提交('tg.json', { BotToken: 'bot-token-123456', ChatID: '12345' });
+	assert.equal(响应.status, 200);
+	assert.equal(JSON.parse(await 环境.KV.get('tg.json')).BotToken, 'bot-token-123456');
+
+	// 管理配置响应里敏感字段是掩码，不回显原文
+	const 配置响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin/config.json`, { headers: { cookie, 'user-agent': 默认UA } });
+	const 配置文本 = await 配置响应.text();
+	assert.ok(!配置文本.includes('cf-global-key-123456'), '不得回显 CF API Key');
+	assert.ok(!配置文本.includes('bot-token-123456'), '不得回显 TG BotToken');
+	assert.ok(配置文本.includes('*'), '应返回掩码');
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());
