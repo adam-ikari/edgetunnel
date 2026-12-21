@@ -766,6 +766,29 @@ test('管理 KV 写入：cf.json/tg.json 校验与敏感字段掩码', async (t)
 	assert.ok(配置文本.includes('*'), '应返回掩码');
 });
 
+test('管理接口鉴权与来源校验分支', async (t) => {
+	const 环境 = await 创建测试环境();
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+
+	// 未认证时，敏感管理接口都跳登录而不是返回数据
+	for (const 路径 of ['/admin', '/admin/config.json', '/admin/log.json', '/admin/getADDAPI?url=https%3A%2F%2Fgenerator.example%2F']) {
+		const 响应 = await 环境.mf.dispatchFetch(`${测试地址}${路径}`, { redirect: 'manual' });
+		assert.equal(响应.status, 302, 路径);
+		assert.equal(响应.headers.get('location'), '/login', 路径);
+	}
+
+	// 同源 GET 带 Origin 允许
+	let 响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin/config.json`, { headers: { cookie, 'user-agent': 默认UA, origin: 测试地址 } });
+	assert.equal(响应.status, 200);
+
+	// Origin: null 与跨站 Sec-Fetch-Site 拒绝
+	响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin/config.json`, { headers: { cookie, 'user-agent': 默认UA, origin: 'null' } });
+	assert.equal(响应.status, 403);
+	响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin/getADDAPI?url=${encodeURIComponent('https://generator.example/')}`, { headers: { cookie, 'user-agent': 默认UA, 'sec-fetch-site': 'cross-site' } });
+	assert.equal(响应.status, 403);
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());
