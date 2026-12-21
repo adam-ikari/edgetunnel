@@ -1,9 +1,12 @@
 import { Miniflare } from 'miniflare';
 import { createHmac } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const 项目根目录 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// 与 wrangler.toml 保持同一兼容日期，避免本地测试和生产运行时漂移。
+const 兼容日期 = /compatibility_date\s*=\s*"([^"]+)"/.exec(readFileSync(path.join(项目根目录, 'wrangler.toml'), 'utf8'))?.[1] || '2025-11-04';
 
 export const 管理员密码 = 'test-admin-password';
 export const 加密秘钥 = 'test-secret-key';
@@ -36,7 +39,8 @@ export async function 创建测试环境({ bindings = {}, 外部响应 } = {}) {
 	const mf = new Miniflare({
 		modules: true,
 		scriptPath: path.join(项目根目录, '_worker.js'),
-		compatibilityDate: '2025-11-04',
+		compatibilityDate: 兼容日期,
+		cf: true,
 		kvNamespaces: ['KV'],
 		bindings: { ADMIN: 管理员密码, KEY: 加密秘钥, ...bindings },
 		outboundService: async (request) => {
