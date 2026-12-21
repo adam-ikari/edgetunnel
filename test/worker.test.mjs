@@ -696,6 +696,45 @@ test('/sub 的 UA 分支与 v2ray base64 格式', async (t) => {
 	assert.ok(环境.外部请求.some(地址 => 地址.includes('target=singbox')));
 });
 
+test('订阅节点过滤与内容大小边界', async (t) => {
+	const 环境 = await 创建测试环境();
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	const { token } = await 准备订阅(环境.mf, 环境.KV, cookie);
+	const 地址 = `${测试地址}/sub?token=${token}`;
+	const 取订阅 = async () => {
+		const 响应 = await 环境.mf.dispatchFetch(地址, { headers: { 'user-agent': 默认UA } });
+		assert.equal(响应.status, 200);
+		return 响应.text();
+	};
+
+	// 非法节点被丢弃，合法节点保留
+	await 环境.KV.put('ADD.txt', [
+		'104.16.0.1:443#ok1',
+		'坏节点 带空格',
+		'not-a-host!',
+		'[2606:4700::1]:443#v6',
+		'example.net:8443#域名',
+		'1.2.3.4#无端口',
+	].join('\n'));
+	let 文本 = await 取订阅();
+	const 行 = 文本.trim().split('\n');
+	assert.equal(行.length, 4, '只保留 4 个合法节点');
+	assert.ok(文本.includes('104.16.0.1:443'));
+	assert.ok(文本.includes('[2606:4700::1]:443'));
+	assert.ok(文本.includes('example.net:8443'));
+	assert.ok(文本.includes('1.2.3.4:443'), '无端口默认 443');
+	assert.ok(!文本.includes(encodeURIComponent('坏节点 带空格')));
+	assert.ok(!文本.includes('not-a-host'));
+
+	// 大列表：200 个节点全部生成
+	const 大量节点 = Array.from({ length: 200 }, (_, i) => `198.51.100.${(i % 250) + 1}:${10000 + i}#节点${i}`);
+	await 环境.KV.put('ADD.txt', 大量节点.join('\n'));
+	文本 = await 取订阅();
+	assert.equal(文本.trim().split('\n').length, 200);
+	assert.ok(文本.length > 200 * 100, `订阅内容应随节点数增长，实际 ${文本.length} 字节`);
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());
