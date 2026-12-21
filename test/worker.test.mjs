@@ -477,6 +477,34 @@ test('/sub 单请求超时：生成器挂起时按时返回', async (t) => {
 	assert.ok(!文本.includes('9.9.9.9'), '挂起的生成器不应返回节点');
 });
 
+test('SUB_TIMEOUT 边界：超时前返回可用，超时后丢弃', async (t) => {
+	// 恰好等于超时时间是竞态（abort 与响应谁先到不确定），这里固定「明显早于」和「明显晚于」两侧。
+	const 环境 = await 创建测试环境({
+		bindings: { SUB_TIMEOUT: '400' },
+		外部响应: (request) => {
+			const url = new URL(request.url);
+			const 延迟 = url.hostname === 'fast.example' ? 100 : url.hostname === 'slow.example' ? 900 : -1;
+			if (延迟 < 0) return 默认外部响应(request);
+			const 地址 = url.hostname === 'fast.example' ? '3.3.3.3' : '4.4.4.4';
+			return new Promise(继续 => setTimeout(() => 继续(new Response(btoa(`vless://00000000-0000-4000-8000-000000000000@${地址}:443?security=tls&host=example.com#x`), { headers: { 'content-type': 'text/plain' } })), 延迟));
+		},
+	});
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	const { token } = await 准备订阅(环境.mf, 环境.KV, cookie);
+	const 请求 = (目标) => 环境.mf.dispatchFetch(`${测试地址}/sub?token=${token}&sub=${encodeURIComponent(目标)}`, { headers: { 'user-agent': 默认UA } });
+
+	const 快响应 = await 请求('https://fast.example');
+	assert.ok((await 快响应.text()).includes('3.3.3.3:443'), '超时前返回的节点应保留');
+
+	const 开始 = Date.now();
+	const 慢响应 = await 请求('https://slow.example');
+	const 慢文本 = await 慢响应.text();
+	const 耗时 = Date.now() - 开始;
+	assert.ok(!慢文本.includes('4.4.4.4'), '超时后返回的节点应丢弃');
+	assert.ok(耗时 < 800, `应在 400ms 超时附近返回，实际 ${耗时}ms`);
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());
