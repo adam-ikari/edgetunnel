@@ -586,6 +586,31 @@ test('登录失败次数限制：连续失败后锁定，成功后清零', async
 	assert.equal((await 正确登录('10.0.0.3')).响应.status, 200);
 });
 
+test('管理会话 Cookie 篡改变体全部拒绝', async (t) => {
+	const 环境 = await 创建测试环境();
+	t.after(() => 环境.mf.dispose());
+	const 访问 = (令牌) => 环境.mf.dispatchFetch(`${测试地址}/admin`, { headers: { cookie: `auth=${令牌}`, 'user-agent': 默认UA }, redirect: 'manual' });
+	const 当前 = Math.floor(Date.now() / 1000);
+	const 有效 = 构造认证令牌({ 过期时间: 当前 + 60 });
+
+	assert.equal((await 访问(有效)).status, 200, '有效令牌应可访问');
+
+	const [, 过期时间, 签名] = 有效.split('.');
+	const 篡改签名 = (签名[0] === '0' ? '1' : '0') + 签名.slice(1);
+	const 变体 = {
+		'延长过期时间': `v2.${Number(过期时间) + 60}.${签名}`,
+		'修改签名': `v2.${过期时间}.${篡改签名}`,
+		'错误密钥签名': 构造认证令牌({ 过期时间: 当前 + 60, 密钥: 'wrong-key' }),
+		'签名多一位': `v2.${过期时间}.${签名}0`,
+		'版本前缀错误': `v1.${过期时间}.${签名}`,
+		'空令牌': '',
+	};
+
+	for (const [名称, 令牌] of Object.entries(变体)) {
+		assert.equal((await 访问(令牌)).status, 302, 名称);
+	}
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());
