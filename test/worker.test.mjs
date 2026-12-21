@@ -888,6 +888,33 @@ test('管理登出：清除 Cookie 并跳转登录页', async (t) => {
 	assert.match(取Cookie(响应), /Max-Age=0/);
 });
 
+test('管理配置保存失败与并发写入', async (t) => {
+	const 环境 = await 创建测试环境();
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	const 头 = { cookie, 'user-agent': 默认UA, 'content-type': 'application/json' };
+	const 提交 = (body) => 环境.mf.dispatchFetch(`${测试地址}/admin/config.json`, { method: 'POST', headers: 头, body });
+	const 配置 = await 读取管理员配置(环境.mf, cookie);
+
+	// 非法 JSON -> 500，KV 保持原样
+	const 原值 = await 环境.KV.get('config.json');
+	let 响应 = await 提交('{ 不是合法 JSON');
+	assert.equal(响应.status, 500);
+	assert.match((await 响应.json()).error, /保存配置失败/);
+	assert.equal(await 环境.KV.get('config.json'), 原值);
+
+	// 并发写入：两个都成功，最终是其中一个完整配置
+	const [A, B] = await Promise.all([
+		提交(JSON.stringify({ ...配置, PATH: '/concurrent-a' })),
+		提交(JSON.stringify({ ...配置, PATH: '/concurrent-b' })),
+	]);
+	assert.equal(A.status, 200);
+	assert.equal(B.status, 200);
+	const 最终 = JSON.parse(await 环境.KV.get('config.json'));
+	assert.ok(['/concurrent-a', '/concurrent-b'].includes(最终.PATH), `最终 PATH=${最终.PATH}`);
+	assert.equal(最终.UUID, 配置.UUID);
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());
