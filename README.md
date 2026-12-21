@@ -61,6 +61,8 @@ node --test test/worker.test.mjs   # 只跑集成测试
 - `test/worker.test.mjs`：在 Miniflare（workerd）中加载真实的 `_worker.js`，绑定独立的 KV 命名空间；所有出站请求由 `outboundService` 桩接管并记录，因此可以断言“有没有真的请求内网地址”，也不需要网络。
 - 不需要任何真实密钥：测试使用固定的 `ADMIN` / `KEY`。
 - 共 17 项：9 项纯函数单元测试 + 8 项 Miniflare 集成测试（顶部徽章为最近一次运行结果，以 `npm test` 输出为准）。
+- CI：`.github/workflows/ci.yml` 在 push / PR 时执行 `npm ci && npm run check && npm test`（Node 24）。
+- 本地预提交检查：`npm run hooks:install` 后，每次提交前自动跑 `npm run check` + `npm test`（约 3 秒）；`git commit --no-verify` 可跳过。
 
 测试覆盖：管理页登录与鉴权拒绝、篡改/过期/旧格式 Cookie、`/sub` 订阅与 token 拒绝、优选生成器 SSRF 拦截、`/admin/getADDAPI` SSRF 拦截、1101 页 XSS 转义、KV 日志脱敏与转义。
 

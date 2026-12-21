@@ -8,7 +8,8 @@
   },
   "scripts": {
     "check": "node --check _worker.js",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "hooks:install": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
     "miniflare": "^4.20260730.0"

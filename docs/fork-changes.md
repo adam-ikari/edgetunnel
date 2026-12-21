@@ -12,7 +12,8 @@
 | `2790355` | Miniflare 配置对齐 `wrangler.toml`，README 补本地测试步骤 |
 | `9d85b88` | 管理接口响应去重、锁释放去重、新增本清单 |
 | `34dbb3b` | README 增加 17/17 测试 badge |
-| 本次提交 | 测试入口与兼容日期统一从 `wrangler.toml` 读取，部署文档校对 |
+| `1d59955` | 测试入口与兼容日期统一从 `wrangler.toml` 读取，部署文档校对 |
+| 本次提交 | 新增 CI workflow（check + test）与本地 pre-commit 钩子 |
 
 ## 安全修复
 
