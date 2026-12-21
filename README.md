@@ -102,6 +102,40 @@ node --test test/worker.test.mjs   # 只跑集成测试
 
 </details>
 
+### 🧰 wrangler CLI 部署与回滚
+
+<details>
+<summary><code><strong>「 wrangler 部署 / 回滚文字教程 」</strong></code></summary>
+
+前置：Node.js >= 22.15，先 `npx wrangler login`（或在环境里设置 `CLOUDFLARE_API_TOKEN`）。
+
+1. 创建并绑定 KV：
+   - `npx wrangler kv namespace create KV`，记下返回的 id。
+   - 取消 `wrangler.toml` 里 `[[kv_namespaces]]` 的注释，填入 id（binding 必须是 `KV`）。
+2. 设置变量/密钥：
+   - `npx wrangler secret put ADMIN` 设置管理员密码，需要时再设置 `KEY` 等。
+   - 普通变量也可以直接在 CF 控制台的 `设置 > 变量` 里加；`keep_vars = true` 会在部署时保留它们。
+3. 先 dry-run，确认能打包：
+   ```bash
+   npx wrangler deploy --dry-run --outdir dist
+   ```
+4. 部署：
+   ```bash
+   npx wrangler deploy
+   ```
+   `wrangler.toml` 里的 `name` 是 Worker 名，`main` 是入口文件，`compatibility_date` 同时也是本地测试读取的值。
+5. 查看与排查：
+   - `npx wrangler deployments list`
+   - `npx wrangler tail`
+
+回滚：
+- CLI：`npx wrangler rollback <version-id>`，version-id 从 `npx wrangler deployments list` 里找。
+- 控制台：Workers → 选择 Worker → `部署` → 选中上一个版本 → `回滚`。
+- 回滚只切换代码版本，**不会**回滚 KV 里的 `config.json` / `log.json`，也不会回滚 secret；这些需要在后台或 `npx wrangler kv key` 里单独处理。
+- 回滚后再访问一次 `/admin` 和 `/sub` 确认。
+
+</details>
+
 ### 🛠 Pages 上传 部署方法 **最佳推荐!!!** [图文教程](https://cmliussss.com/p/edt2/)
 
 <details>

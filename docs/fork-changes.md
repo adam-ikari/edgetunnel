@@ -20,7 +20,8 @@
 | `8589810` | 订阅路径边界输入测试，修复空 `sub` 导致的异常 |
 | `87259c8` | 新增 `scripts/push.sh` 推送重试脚本 |
 | `fce8e3c` | push.sh 增加远端 hash 核对（对齐 cluster/push-retry.sh） |
-| 本次提交 | 新增订阅鉴权拒绝测试；wrangler dry-run 通过 |
+| `470bb20` | 新增订阅鉴权拒绝测试；wrangler dry-run 通过 |
+| 本次提交 | README 补 wrangler 部署、排查与回滚步骤 |
 
 ## 安全修复
 
