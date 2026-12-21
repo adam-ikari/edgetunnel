@@ -505,6 +505,36 @@ test('SUB_TIMEOUT 边界：超时前返回可用，超时后丢弃', async (t) =
 	assert.ok(耗时 < 800, `应在 400ms 超时附近返回，实际 ${耗时}ms`);
 });
 
+test('KV 数据损坏时降级：非法 JSON 不影响 /sub 与 /admin', async (t) => {
+	const 环境 = await 创建测试环境();
+	t.after(() => 环境.mf.dispose());
+	const { cookie } = await 登录(环境.mf);
+	const { token } = await 准备订阅(环境.mf, 环境.KV, cookie);
+
+	// config.json 损坏：读取时回落默认配置
+	await 环境.KV.put('config.json', '{ 不是合法 JSON');
+	let 响应 = await 环境.mf.dispatchFetch(`${测试地址}/sub?token=${token}`, { headers: { 'user-agent': 默认UA } });
+	assert.equal(响应.status, 200);
+	assert.match(响应.headers.get('content-type') || '', /text\/plain/);
+	await 响应.text();
+
+	// log.json 损坏：下一次写日志时重置为合法数组
+	await 环境.KV.put('log.json', '不是 JSON');
+	await 环境.mf.dispatchFetch(`${测试地址}/sub?token=${token}`, { headers: { 'user-agent': 默认UA } });
+	const 日志 = await 等待(async () => {
+		const 内容 = await 环境.KV.get('log.json');
+		try { return Array.isArray(JSON.parse(内容)) ? JSON.parse(内容) : null; } catch { return null; }
+	});
+	assert.ok(Array.isArray(日志));
+
+	// tg.json / cf.json 损坏：管理配置接口仍可用
+	await 环境.KV.put('tg.json', '坏');
+	await 环境.KV.put('cf.json', '坏');
+	响应 = await 环境.mf.dispatchFetch(`${测试地址}/admin/config.json`, { headers: { cookie, 'user-agent': 默认UA } });
+	assert.equal(响应.status, 200);
+	assert.ok((await 响应.json()).UUID);
+});
+
 test('KV 日志：token 脱敏、UA 转义', async (t) => {
 	const 环境 = await 创建测试环境();
 	t.after(() => 环境.mf.dispose());
